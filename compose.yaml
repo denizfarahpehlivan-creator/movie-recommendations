@@ -1,0 +1,14 @@
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: movie_recommendations
+      POSTGRES_USER: movie_app
+      POSTGRES_PASSWORD: ${MOVIE_DB_PASSWORD:?Set MOVIE_DB_PASSWORD before starting PostgreSQL}
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+volumes:
+  pgdata:
