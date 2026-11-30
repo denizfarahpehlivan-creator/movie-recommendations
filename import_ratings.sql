@@ -8,7 +8,7 @@ CREATE TEMP TABLE ratings_import (
     --here we keep the time data which comming from ratings.csv as second (unix olarak)
     rated_epoch BIGINT
 ) ON COMMIT DROP;
---since this table is temp table after commit psql will delete this temp table 
+--since this table is temp table, after commit psql will delete this temp table 
 
 
 

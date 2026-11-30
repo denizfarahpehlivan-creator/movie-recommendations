@@ -7,6 +7,9 @@ services:
       POSTGRES_PASSWORD: ${MOVIE_DB_PASSWORD:?Set MOVIE_DB_PASSWORD before starting PostgreSQL}
     ports:
       - "127.0.0.1:5433:5432"
+    # for 127.0.0.1  tell your python to connect your machine
+    # for 5433 port of docker in my pc tell connection to go to psql port(5432)
+    # for 5432 port of psql
     volumes:
       - pgdata:/var/lib/postgresql/data
 
