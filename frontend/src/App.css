@@ -182,3 +182,17 @@
     border-right-color: var(--border);
   }
 }
+
+.recommendation-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+@media (max-width: 600px) {
+  .recommendation-form {
+    flex-direction: column;
+  }
+}

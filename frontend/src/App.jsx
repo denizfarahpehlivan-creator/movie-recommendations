@@ -40,7 +40,7 @@ async function handleSubmit(event) {
       <h1>Movie Recommendation System</h1>
       <p>Discover movies based on your rating history.</p>
 
-      <form onSubmit={handleSubmit}>
+      <form className="recommendation-form" onSubmit={handleSubmit}>
         <label htmlFor="user-id">MovieLens User ID</label>
         <input
           id="user-id"
@@ -52,7 +52,7 @@ async function handleSubmit(event) {
         />
         <button type="submit"  disabled={isLoading}>Get Recommendations</button>
       </form>
-      
+
       {errorMessage && <p role="alert">{errorMessage}</p>}
       {isLoading && <p role="status">Loading recommendations…</p>}
       {recommendations?.length === 0 && (
