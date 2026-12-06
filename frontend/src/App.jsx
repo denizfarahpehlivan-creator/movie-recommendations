@@ -6,6 +6,7 @@ export default function App() {
   //recommendations keeps the list of movies while setrecommendation update it 
   const [recommendations, setRecommendations] = useState(null)
   const [isLoading, setIsLoading] = useState(false)
+  const [errorMessage, setErrorMessage] = useState('')
 async function handleSubmit(event) {
   //prevent the page of being refresh
   event.preventDefault()
@@ -13,6 +14,8 @@ async function handleSubmit(event) {
   const userId = formData.get('userId')
   setRecommendations(null)
   setIsLoading(true)
+  setErrorMessage('')
+  
   
   //if (!response.ok)=eğer api 404 , 500 gibi hatalar verirse catch bölümüne atla
   try {
@@ -27,6 +30,7 @@ async function handleSubmit(event) {
 
   } catch (error) {
     console.error('Could not load recommendations', error)
+    setErrorMessage('Could not load recommendations. Please try again.')
   }finally {
     setIsLoading(false)
   } 
@@ -48,6 +52,8 @@ async function handleSubmit(event) {
         />
         <button type="submit"  disabled={isLoading}>Get Recommendations</button>
       </form>
+      
+      {errorMessage && <p role="alert">{errorMessage}</p>}
       {isLoading && <p role="status">Loading recommendations…</p>}
       {recommendations?.length === 0 && (
         <p>No recommendations found for this user.</p>
