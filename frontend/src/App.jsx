@@ -1,11 +1,16 @@
 import './App.css'
+//usestate keep states update it and render it
+import { useState } from 'react'
 
 export default function App() {
+  //recommendations keeps the list of movies while setrecommendation update it 
+  const [recommendations, setRecommendations] = useState(null)
 async function handleSubmit(event) {
   //prevent the page of being refresh
   event.preventDefault()
   const formData = new FormData(event.currentTarget)
   const userId = formData.get('userId')
+  setRecommendations(null)
   
   //if (!response.ok)=eğer api 404 , 500 gibi hatalar verirse catch bölümüne atla
   try {
@@ -15,8 +20,9 @@ async function handleSubmit(event) {
       throw new Error(`API error: ${response.status}`)
     }
 
-    const recommendations = await response.json()
-    console.log('Recommendations', recommendations)
+    const movies = await response.json()
+    setRecommendations(movies)
+    
   } catch (error) {
     console.error('Could not load recommendations', error)
   }
@@ -38,6 +44,17 @@ async function handleSubmit(event) {
         />
         <button type="submit">Get Recommendations</button>
       </form>
+
+      {recommendations?.length > 0 && (
+        <ol>
+          {recommendations.map((movie) => (
+            <li key={movie.movie_id}>
+              {movie.title} ({Math.round(movie.like_probability * 100)}% match)
+            </li>
+          ))}
+        </ol>
+      )}
+
     </main>
   )
 }
