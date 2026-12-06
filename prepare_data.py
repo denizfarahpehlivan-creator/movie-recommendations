@@ -6,6 +6,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.metrics import accuracy_score, confusion_matrix, f1_score, precision_score, recall_score
+import argparse#for reading values from terminal
 
 password = getpass("PostgreSQL password :")
 
@@ -152,7 +153,10 @@ print(confusion_matrix(y_test, predictions, labels=[0, 1]))
 print(f"\nMajority-class baseline: {y_test.value_counts(normalize=True).max():.3f}")
 
 
-user_id = 1
+parser = argparse.ArgumentParser()
+parser.add_argument("user_id", type=int, help="MovieLens user ID")
+args = parser.parse_args()
+user_id = args.user_id
 
 with psycopg.connect(
     host="127.0.0.1",
