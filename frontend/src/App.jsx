@@ -62,8 +62,11 @@ async function handleSubmit(event) {
       {recommendations?.length > 0 && (
         <ol>
           {recommendations.map((movie) => (
-            <li key={movie.movie_id}>
-              {movie.title} ({Math.round(movie.like_probability * 100)}% match)
+            <li key={movie.movie_id} className="recommendation-item">
+              <span className="recommendation-title">{movie.title}</span>
+              <span className="recommendation-score">
+                {Math.round(movie.like_probability * 100)}% match
+              </span>
             </li>
           ))}
         </ol>

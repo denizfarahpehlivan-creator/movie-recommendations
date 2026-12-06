@@ -196,3 +196,18 @@
     flex-direction: column;
   }
 }
+
+/*organize titels with bigger rfont and deal with the view of the 
+listed movies like spaces and virse versa */
+.recommendation-item {
+  margin-block: 8px;
+}
+
+.recommendation-title {
+  font-weight: 600;
+}
+
+.recommendation-score {
+  display: inline-block;
+  margin-inline-start: 8px;
+}
