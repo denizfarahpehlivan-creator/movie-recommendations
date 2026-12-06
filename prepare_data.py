@@ -6,7 +6,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.metrics import accuracy_score, confusion_matrix, f1_score, precision_score, recall_score
-import argparse#for reading values from terminal
+import argparse#for reading values from terminal it is an modul
 
 password = getpass("PostgreSQL password :")
 
@@ -180,80 +180,95 @@ def rank_candidate_movies(candidates, user_ratings, model, feature_columns, fill
         ascending=[False, True],
     ).head(5)
 
-parser = argparse.ArgumentParser()
-parser.add_argument("user_id", type=int, help="MovieLens user ID")
-args = parser.parse_args()
-user_id = args.user_id
+def generate_recommendations(user_id):
 
-with psycopg.connect(
-    host="127.0.0.1",
-    port=5433,
-    dbname="movie_recommendations",
-    user="movie_app",
-    password=password,
-) as conn:
-    with conn.cursor() as cur:
-        cur.execute("""
-            select m.movie_id, m.title, m.genres
-            from movies as m
-            where not exists(
-                select 1 from ratings as r
-                where r.user_id =%s
-                    and r.movie_id = m.movie_id
+    with psycopg.connect(
+        host="127.0.0.1",
+        port=5433,
+        dbname="movie_recommendations",
+        user="movie_app",
+        password=password,
+    ) as conn:
+        with conn.cursor() as cur:
+            cur.execute("""
+                select m.movie_id, m.title, m.genres
+                from movies as m
+                where not exists(
+                    select 1 from ratings as r
+                    where r.user_id =%s
+                        and r.movie_id = m.movie_id
+                )
+                order by m.movie_id
+            """,(user_id,))
+
+            candidates = pd.DataFrame(
+                cur.fetchall(),
+                columns=["movie_id", "title", "genres"],
             )
-            order by m.movie_id
-        """,(user_id,))
 
-        candidates = pd.DataFrame(
-            cur.fetchall(),
-            columns=["movie_id", "title", "genres"],
-        )
+    print(f"\nCandidate movies for user {user_id}: {len(candidates)}")     
 
-print(f"\nCandidate movies for user {user_id}: {len(candidates)}")     
+    if candidates.empty:
+        print(f"No unrated movies found for user {user_id}.")
+        return
 
-if candidates.empty:
-    raise SystemExit(f"No unrated movies found for user {user_id}.")
+    user_ratings = ratings_df.loc[ratings_df["user_id"] == user_id, "rating"]
 
-user_ratings = ratings_df.loc[ratings_df["user_id"] == user_id, "rating"]
-
-top_5 = rank_candidate_movies(
-    candidates,
-    user_ratings,
-    model,
-    X_train.columns,
-    fill_value,
-)
-
-print(f"\nTop 5 recommendations for user {user_id}")
-print(
-    top_5[["movie_id", "title", "like_probability"]]
-    .round({"like_probability": 3})
-    .to_string(index=False)
-)
-
-recommendation_rows = [
-    (user_id, int(movie_id), rank, float(probability))
-    for rank, (movie_id, probability) in enumerate(
-        top_5[["movie_id", "like_probability"]].itertuples(index=False, name=None),
-        start=1,
+    top_5 = rank_candidate_movies(
+        candidates,
+        user_ratings,
+        model,
+        X_train.columns,
+        fill_value,
     )
-]
 
-with psycopg.connect(
-    host="127.0.0.1",
-    port=5433,
-    dbname="movie_recommendations",
-    user="movie_app",
-    password=password,
-) as conn:
-    with conn.cursor() as cur:
-        cur.execute(
-            "DELETE FROM recommendations WHERE user_id = %s",
-            (user_id,),
+    print(f"\nTop 5 recommendations for user {user_id}")
+    print(
+        top_5[["movie_id", "title", "like_probability"]]
+        .round({"like_probability": 3})
+        .to_string(index=False)
+    )
+
+    recommendation_rows = [
+        (user_id, int(movie_id), rank, float(probability))
+        for rank, (movie_id, probability) in enumerate(
+            top_5[["movie_id", "like_probability"]].itertuples(index=False, name=None),
+            start=1,
         )
-        cur.executemany("""
-            INSERT INTO recommendations (user_id, movie_id, rank, probability)
-            VALUES (%s, %s, %s, %s)
-        """, recommendation_rows)
+    ]
 
-print(f"Saved {len(recommendation_rows)} recommendations for user {user_id}.")
+    with psycopg.connect(
+        host="127.0.0.1",
+        port=5433,
+        dbname="movie_recommendations",
+        user="movie_app",
+        password=password,
+    ) as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "DELETE FROM recommendations WHERE user_id = %s",
+                (user_id,),
+            )
+            cur.executemany("""
+                INSERT INTO recommendations (user_id, movie_id, rank, probability)
+                VALUES (%s, %s, %s, %s)
+            """, recommendation_rows)
+
+    print(f"Saved {len(recommendation_rows)} recommendations for user {user_id}.")
+
+parser = argparse.ArgumentParser()
+parser.add_argument("user_id", nargs="?", type=int, help="MovieLens user ID")
+parser.add_argument("--all", action="store_true", help="Generate for all rated users")
+args = parser.parse_args()
+
+if args.all and args.user_id is not None:
+    parser.error("Choose a user ID or --all.")
+
+if args.all:
+    user_ids = sorted(ratings_df["user_id"].unique())
+    for user_id in user_ids:
+        generate_recommendations(int(user_id))
+elif args.user_id is not None:
+    generate_recommendations(args.user_id)
+else:
+    parser.error("Provide a user ID or --all.")
