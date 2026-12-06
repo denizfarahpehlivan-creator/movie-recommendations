@@ -153,6 +153,33 @@ print(confusion_matrix(y_test, predictions, labels=[0, 1]))
 print(f"\nMajority-class baseline: {y_test.value_counts(normalize=True).max():.3f}")
 
 
+
+def rank_candidate_movies(candidates, user_ratings, model, feature_columns, fill_value):
+    candidate_features = (
+        candidates["genres"]
+        .str.get_dummies(sep="|")
+        .add_prefix("genre_")
+    )
+
+    candidate_features["prior_rating_count"] = len(user_ratings)
+    candidate_features["prior_rating_mean"] = user_ratings.mean()
+
+    candidate_features = candidate_features.reindex(
+        columns=feature_columns,
+        fill_value=0,
+    )
+    candidate_features = candidate_features.fillna({
+        "prior_rating_mean": fill_value,
+    })
+
+    probabilities = model.predict_proba(candidate_features)[:, 1]
+    scored_movies = candidates.assign(like_probability=probabilities)
+
+    return scored_movies.sort_values(
+        ["like_probability", "movie_id"],
+        ascending=[False, True],
+    ).head(5)
+
 parser = argparse.ArgumentParser()
 parser.add_argument("user_id", type=int, help="MovieLens user ID")
 args = parser.parse_args()
@@ -189,29 +216,13 @@ if candidates.empty:
 
 user_ratings = ratings_df.loc[ratings_df["user_id"] == user_id, "rating"]
 
-candidate_features = (
-    candidates["genres"]
-    .str.get_dummies(sep="|")
-    .add_prefix("genre_")
+top_5 = rank_candidate_movies(
+    candidates,
+    user_ratings,
+    model,
+    X_train.columns,
+    fill_value,
 )
-
-candidate_features["prior_rating_count"] = len(user_ratings)
-candidate_features["prior_rating_mean"] = user_ratings.mean()
-
-candidate_features = candidate_features.reindex(
-    columns=X_train.columns,
-    fill_value=0,
-)
-candidate_features = candidate_features.fillna({
-    "prior_rating_mean": fill_value,
-})
-
-candidates["like_probability"] = model.predict_proba(candidate_features)[:, 1]
-
-top_5 = candidates.sort_values(
-    ["like_probability", "movie_id"],
-    ascending=[False, True],
-).head(5)
 
 print(f"\nTop 5 recommendations for user {user_id}")
 print(
