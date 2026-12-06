@@ -5,12 +5,14 @@ import { useState } from 'react'
 export default function App() {
   //recommendations keeps the list of movies while setrecommendation update it 
   const [recommendations, setRecommendations] = useState(null)
+  const [isLoading, setIsLoading] = useState(false)
 async function handleSubmit(event) {
   //prevent the page of being refresh
   event.preventDefault()
   const formData = new FormData(event.currentTarget)
   const userId = formData.get('userId')
   setRecommendations(null)
+  setIsLoading(true)
   
   //if (!response.ok)=eğer api 404 , 500 gibi hatalar verirse catch bölümüne atla
   try {
@@ -22,10 +24,12 @@ async function handleSubmit(event) {
 
     const movies = await response.json()
     setRecommendations(movies)
-    
+
   } catch (error) {
     console.error('Could not load recommendations', error)
-  }
+  }finally {
+    setIsLoading(false)
+  } 
 }
   return (
     <main>
@@ -42,8 +46,12 @@ async function handleSubmit(event) {
           placeholder="e.g. 1"
           required
         />
-        <button type="submit">Get Recommendations</button>
+        <button type="submit"  disabled={isLoading}>Get Recommendations</button>
       </form>
+      {isLoading && <p role="status">Loading recommendations…</p>}
+      {recommendations?.length === 0 && (
+        <p>No recommendations found for this user.</p>
+      )}
 
       {recommendations?.length > 0 && (
         <ol>
