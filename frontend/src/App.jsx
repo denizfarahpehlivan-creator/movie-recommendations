@@ -6,6 +6,7 @@ export default function App() {
 
   const [movieSearchResults, setMovieSearchResults] = useState(null)
   const [movieSearchError, setMovieSearchError] = useState('')
+  const [selectedMovie, setSelectedMovie] = useState(null)
   //recommendations keeps the list of movies while setrecommendation update it 
   const [recommendations, setRecommendations] = useState(null)
   const [isLoading, setIsLoading] = useState(false)
@@ -115,10 +116,19 @@ async function handleMovieSearch(event) {
         {movieSearchResults?.length > 0 && (
           <ul>
             {movieSearchResults.map((movie) => (
-              <li key={movie.movie_id}>{movie.title}</li>
+              <li key={movie.movie_id}>
+                <button type="button" onClick={() => setSelectedMovie(movie)}>
+                  {movie.title}
+                </button>
+              </li>
             ))}
           </ul>
         )}
+
+        {selectedMovie && (
+          <p>Selected movie: <strong>{selectedMovie.title}</strong></p>
+        )}
+        
       </section>
     </main>
   )
