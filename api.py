@@ -29,3 +29,27 @@ def get_recommendations(user_id: int):
             """, (user_id,))
             #return as json
             return cur.fetchall()
+
+@app.get("/movies")
+def search_movies(q: str = ""):
+    with psycopg.connect(
+        host="127.0.0.1",
+        port=5433,
+        dbname="movie_recommendations",
+        user="movie_app",
+        password=os.environ["MOVIE_DB_PASSWORD"],
+        row_factory=dict_row,
+    ) as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT movie_id, title, genres
+                FROM movies
+                WHERE strpos(lower(title), lower(%s)) > 0
+                ORDER BY title, movie_id
+                LIMIT 20
+                """,
+                (q.strip(),),
+            )
+            return cur.fetchall()
+ 
