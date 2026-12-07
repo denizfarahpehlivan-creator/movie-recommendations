@@ -3,6 +3,9 @@ import './App.css'
 import { useState } from 'react'
 
 export default function App() {
+
+  const [movieSearchResults, setMovieSearchResults] = useState(null)
+  const [movieSearchError, setMovieSearchError] = useState('')
   //recommendations keeps the list of movies while setrecommendation update it 
   const [recommendations, setRecommendations] = useState(null)
   const [isLoading, setIsLoading] = useState(false)
@@ -35,6 +38,31 @@ async function handleSubmit(event) {
     setIsLoading(false)
   } 
 }
+
+async function handleMovieSearch(event) {
+  event.preventDefault()
+
+  const formData = new FormData(event.currentTarget)
+  const query = formData.get('movieQuery').trim()
+
+  setMovieSearchResults(null)
+  setMovieSearchError('')
+
+  try {
+    const response = await fetch(`/movies?q=${encodeURIComponent(query)}`)
+
+    if (!response.ok) {
+      throw new Error(`Movie search failed (${response.status})`)
+    }
+
+    const movies = await response.json()
+    setMovieSearchResults(movies)
+  } catch (error) {
+    console.error(error)
+    setMovieSearchError('Could not search for movies. Please try again.')
+  }
+}
+
   return (
     <main>
       <h1>Movie Recommendation System</h1>
@@ -71,7 +99,27 @@ async function handleSubmit(event) {
           ))}
         </ol>
       )}
+      <section>
+        <h2>Find a movie</h2>
 
+        <form onSubmit={handleMovieSearch}>
+          <label htmlFor="movie-query">Movie title</label>
+          <input id="movie-query" name="movieQuery" type="search" required />
+          <button type="submit">Search</button>
+        </form>
+
+        {movieSearchError && <p role="alert">{movieSearchError}</p>}
+
+        {movieSearchResults?.length === 0 && <p>No matching movies found.</p>}
+
+        {movieSearchResults?.length > 0 && (
+          <ul>
+            {movieSearchResults.map((movie) => (
+              <li key={movie.movie_id}>{movie.title}</li>
+            ))}
+          </ul>
+        )}
+      </section>
     </main>
   )
 }
