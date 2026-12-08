@@ -125,8 +125,19 @@ async function handleMovieSearch(event) {
           </ul>
         )}
 
+        
         {selectedMovie && (
-          <p>Selected movie: <strong>{selectedMovie.title}</strong></p>
+          <div key={selectedMovie.movie_id}>
+            <p>Selected movie: <strong>{selectedMovie.title}</strong></p>
+
+            <label htmlFor="movie-rating">Your rating</label>
+            <select id="movie-rating" name="rating" defaultValue="">
+              <option value="" disabled>Choose a rating</option>
+              {[0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5].map((rating) => (
+                <option key={rating} value={rating}>{rating}</option>
+              ))}
+            </select>
+          </div>
         )}
         
       </section>
