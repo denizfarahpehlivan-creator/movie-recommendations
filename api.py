@@ -1,6 +1,11 @@
 import os
 import psycopg
-from fastapi import FastAPI
+#to make the rating type suitable tp psql as numeric
+from decimal import Decimal
+from fastapi import FastAPI, HTTPException
+from psycopg.errors import ForeignKeyViolation
+#cheaking the ratings if it true
+from pydantic import BaseModel, Field
 from psycopg.rows import dict_row
 
 app = FastAPI()
@@ -52,4 +57,40 @@ def search_movies(q: str = ""):
                 (q.strip(),),
             )
             return cur.fetchall()
+
+class RatingInput(BaseModel):
+    rating: Decimal = Field(ge=Decimal("0.5"), le=Decimal("5"), multiple_of=Decimal("0.5"))
+
+
+@app.put("/users/{user_id}/ratings/{movie_id}")
+def save_rating(user_id: int, movie_id: int, data: RatingInput):
+    if user_id < 1 or movie_id < 1:
+        raise HTTPException(status_code=422, detail="IDs must be positive.")
+
+    try:
+        with psycopg.connect(
+            host="127.0.0.1",
+            port=5433,
+            dbname="movie_recommendations",
+            user="movie_app",
+            password=os.environ["MOVIE_DB_PASSWORD"],
+            row_factory=dict_row,
+        ) as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    INSERT INTO ratings (user_id, movie_id, rating, rated_at)
+                    VALUES (%s, %s, %s, CURRENT_TIMESTAMP)
+                    ON CONFLICT (user_id, movie_id) DO UPDATE
+                    SET rating = EXCLUDED.rating,
+                        rated_at = EXCLUDED.rated_at
+                    RETURNING user_id, movie_id, rating, rated_at
+                    """,
+                    (user_id, movie_id, data.rating),
+                )
+                saved_rating = cur.fetchone()
+    except ForeignKeyViolation as exc:
+        raise HTTPException(status_code=404, detail="Movie not found.") from exc
+
+    return saved_rating
  
