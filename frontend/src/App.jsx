@@ -7,6 +7,8 @@ export default function App() {
   const [movieSearchResults, setMovieSearchResults] = useState(null)
   const [movieSearchError, setMovieSearchError] = useState('')
   const [selectedMovie, setSelectedMovie] = useState(null)
+  const [isSavingRating, setIsSavingRating] = useState(false)
+  const [ratingFeedback, setRatingFeedback] = useState(null)
   //recommendations keeps the list of movies while setrecommendation update it 
   const [recommendations, setRecommendations] = useState(null)
   const [isLoading, setIsLoading] = useState(false)
@@ -64,6 +66,45 @@ async function handleMovieSearch(event) {
   }
 }
 
+async function handleSaveRating(event) {
+  event.preventDefault()
+
+  const formData = new FormData(event.currentTarget)
+  const userId = formData.get('ratingUserId')
+  const rating = Number(formData.get('rating'))
+
+  setIsSavingRating(true)
+  setRatingFeedback(null)
+
+  try {
+    const response = await fetch(
+      `/users/${userId}/ratings/${selectedMovie.movie_id}`,
+      {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rating }),
+      },
+    )
+
+    if (!response.ok) {
+      throw new Error(`Rating request failed (${response.status})`)
+    }
+
+    const savedRating = await response.json()
+    setRatingFeedback({
+      success: true,
+      message: `Saved rating: ${savedRating.rating}/5`,
+    })
+  } catch {
+    setRatingFeedback({
+      success: false,
+      message: 'Could not save your rating. Please try again.',
+    })
+  } finally {
+    setIsSavingRating(false)
+  }
+}
+
   return (
     <main>
       <h1>Movie Recommendation System</h1>
@@ -117,7 +158,14 @@ async function handleMovieSearch(event) {
           <ul>
             {movieSearchResults.map((movie) => (
               <li key={movie.movie_id}>
-                <button type="button" onClick={() => setSelectedMovie(movie)}>
+                <button
+                  type="button"
+                  disabled={isSavingRating}
+                  onClick={() => {
+                    setSelectedMovie(movie)
+                    setRatingFeedback(null)
+                  }}
+                >
                   {movie.title}
                 </button>
               </li>
@@ -127,17 +175,30 @@ async function handleMovieSearch(event) {
 
         
         {selectedMovie && (
-          <div key={selectedMovie.movie_id}>
+          <form key={selectedMovie.movie_id} onSubmit={handleSaveRating}>
             <p>Selected movie: <strong>{selectedMovie.title}</strong></p>
 
+            <label htmlFor="rating-user-id">User ID for rating</label>
+            <input id="rating-user-id" name="ratingUserId" type="number" min="1" required />
+
             <label htmlFor="movie-rating">Your rating</label>
-            <select id="movie-rating" name="rating" defaultValue="">
+            <select id="movie-rating" name="rating" defaultValue="" required>
               <option value="" disabled>Choose a rating</option>
               {[0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5].map((rating) => (
                 <option key={rating} value={rating}>{rating}</option>
               ))}
             </select>
-          </div>
+
+            <button type="submit" disabled={isSavingRating}>
+              {isSavingRating ? 'Saving…' : 'Save rating'}
+            </button>
+
+            {ratingFeedback && (
+              <p role={ratingFeedback.success ? 'status' : 'alert'}>
+                {ratingFeedback.message}
+              </p>
+            )}
+          </form>
         )}
         
       </section>
