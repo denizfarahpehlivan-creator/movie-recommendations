@@ -7,6 +7,7 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.metrics import accuracy_score, confusion_matrix, f1_score, precision_score, recall_score
 import argparse#for reading values from terminal it is an modul
+from recommendation_scoring import rank_candidate_movies
 
 password = getpass("PostgreSQL password :")
 
@@ -152,33 +153,6 @@ print(confusion_matrix(y_test, predictions, labels=[0, 1]))
 
 print(f"\nMajority-class baseline: {y_test.value_counts(normalize=True).max():.3f}")
 
-
-
-def rank_candidate_movies(candidates, user_ratings, model, feature_columns, fill_value):
-    candidate_features = (
-        candidates["genres"]
-        .str.get_dummies(sep="|")
-        .add_prefix("genre_")
-    )
-
-    candidate_features["prior_rating_count"] = len(user_ratings)
-    candidate_features["prior_rating_mean"] = user_ratings.mean()
-
-    candidate_features = candidate_features.reindex(
-        columns=feature_columns,
-        fill_value=0,
-    )
-    candidate_features = candidate_features.fillna({
-        "prior_rating_mean": fill_value,
-    })
-
-    probabilities = model.predict_proba(candidate_features)[:, 1]
-    scored_movies = candidates.assign(like_probability=probabilities)
-
-    return scored_movies.sort_values(
-        ["like_probability", "movie_id"],
-        ascending=[False, True],
-    ).head(5)
 
 def generate_recommendations(user_id):
 
