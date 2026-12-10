@@ -6,7 +6,12 @@ from fastapi import FastAPI, HTTPException
 from psycopg.errors import ForeignKeyViolation
 #cheaking the ratings if it true
 from pydantic import BaseModel, Field
+
 from psycopg.rows import dict_row
+from pathlib import Path
+import pandas as pd
+from joblib import load
+from recommendation_scoring import rank_candidate_movies
 
 app = FastAPI()
 
@@ -123,4 +128,75 @@ def get_rating(user_id: int, movie_id: int):
         return {"rating": None}
 
     return saved_rating
- 
+
+
+@app.post("/users/{user_id}/recommendations/refresh")
+def refresh_recommendations(user_id: int):
+    if user_id < 1:
+        raise HTTPException(status_code=422, detail="User ID must be positive.")
+
+    model_path = Path(__file__).resolve().with_name("recommendation_model.joblib")
+    if not model_path.is_file():
+        raise HTTPException(status_code=503, detail="Recommendation model is unavailable.")
+
+    model_data = load(model_path)
+
+    with psycopg.connect(
+        host="127.0.0.1",
+        port=5433,
+        dbname="movie_recommendations",
+        user="movie_app",
+        password=os.environ["MOVIE_DB_PASSWORD"],
+        row_factory=dict_row,
+    ) as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT rating FROM ratings WHERE user_id = %s", (user_id,))
+            rating_rows = cur.fetchall()
+
+            if not rating_rows:
+                raise HTTPException(status_code=404, detail="No ratings found for this user.")
+
+            user_ratings = pd.Series(
+                [float(row["rating"]) for row in rating_rows],
+                dtype=float,
+            )
+
+            cur.execute(
+                """
+                select m.movie_id, m.title, m.genres
+                from movies as m
+                where not exists (
+                    select 1
+                    from ratings AS r
+                    where r.user_id = %s and r.movie_id = m.movie_id
+                )
+                """,
+                (user_id,),
+            )
+            candidates = pd.DataFrame(cur.fetchall())
+
+            rows = []
+            if not candidates.empty:
+                ranked = rank_candidate_movies(
+                    candidates,
+                    user_ratings,
+                    model_data["model"],
+                    model_data["feature_columns"],
+                    model_data["fill_value"],
+                )
+                rows = [
+                    (user_id, int(movie.movie_id), rank, float(movie.like_probability))
+                    for rank, movie in enumerate(ranked.itertuples(index=False), start=1)
+                ]
+
+            cur.execute("delete from recommendations where user_id = %s", (user_id,))
+            if rows:
+                cur.executemany(
+                    """
+                    insert into recommendations (user_id, movie_id, rank, probability)
+                    values (%s, %s, %s, %s)
+                    """,
+                    rows,
+                )
+
+    return {"user_id": user_id, "recommendations_saved": len(rows)} 
