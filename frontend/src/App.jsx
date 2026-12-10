@@ -21,6 +21,8 @@ export default function App() {
   const [session, setSession] = useState(null)//keeps token and log account
   const [loginError, setLoginError] = useState('')
   const [isLoggingIn, setIsLoggingIn] = useState(false)
+  const accessToken = session?.accessToken
+  const activeRatingUserId = session ? String(session.user.user_id) : ratingUserId
 
 async function handleSubmit(event) {
   //prevent the page of being refresh
@@ -79,7 +81,7 @@ useEffect(() => {
   setRatingValue('')
   setRatingLoadError('')
 
-  if (!selectedMovieId || !/^[1-9]\d*$/.test(ratingUserId)) {
+  if (!selectedMovieId || !/^[1-9]\d*$/.test(activeRatingUserId)) {
     setIsLoadingRating(false)
     return
   }
@@ -90,8 +92,11 @@ useEffect(() => {
   async function loadRating() {
     try {
       const response = await fetch(
-        `/users/${ratingUserId}/ratings/${selectedMovieId}`,
-        { signal: controller.signal },
+        `/users/${activeRatingUserId}/ratings/${selectedMovieId}`,
+        {
+          signal: controller.signal,
+          headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
+        },
       )
 
       if (!response.ok) {
@@ -115,13 +120,18 @@ useEffect(() => {
 
   loadRating()
   return () => controller.abort()
-}, [ratingUserId, selectedMovieId])
+}, [activeRatingUserId, selectedMovieId, accessToken])
 
 async function handleSaveRating(event) {
   event.preventDefault()
 
+  if (isLoggingIn || isLoadingRating || isSavingRating) {
+    return
+  }
+
   const formData = new FormData(event.currentTarget)
-  const userId = formData.get('ratingUserId')
+  const userId = activeRatingUserId
+  const authHeaders = accessToken ? { Authorization: `Bearer ${accessToken}` } : {}
   const rating = Number(formData.get('rating'))
 
   setIsSavingRating(true)
@@ -132,7 +142,7 @@ async function handleSaveRating(event) {
       `/users/${userId}/ratings/${selectedMovie.movie_id}`,
       {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...authHeaders },
         body: JSON.stringify({ rating }),
       },
     )
@@ -147,7 +157,7 @@ async function handleSaveRating(event) {
     try {
       const refreshResponse = await fetch(
         `/users/${userId}/recommendations/refresh`,
-        { method: 'POST' },
+        { method: 'POST', headers: authHeaders },
       )
 
       if (!refreshResponse.ok) {
@@ -210,6 +220,7 @@ async function handleLogin(event) {
     }
 
     const user = await profileResponse.json()
+    setRatingFeedback(null)
     setSession({ accessToken, user })
   } catch {
     setLoginError('Could not sign in. Please try again.')
@@ -229,7 +240,16 @@ async function handleLogin(event) {
         {session ? (
           <>
             <p>Signed in as <strong>{session.user.email}</strong></p>
-            <button type="button" onClick={() => setSession(null)}>Sign out</button>
+            <button
+              type="button"
+              disabled={isSavingRating}
+              onClick={() => {
+                setRatingFeedback(null)
+                setSession(null)
+              }}
+            >
+              Sign out
+            </button>
           </>
         ) : (
           <form onSubmit={handleLogin}>
@@ -245,7 +265,7 @@ async function handleLogin(event) {
               required
             />
 
-            <button type="submit" disabled={isLoggingIn}>
+            <button type="submit" disabled={isLoggingIn || isSavingRating}>
               {isLoggingIn ? 'Signing in…' : 'Sign in'}
             </button>
 
@@ -322,20 +342,24 @@ async function handleLogin(event) {
           <form key={selectedMovie.movie_id} onSubmit={handleSaveRating}>
             <p>Selected movie: <strong>{selectedMovie.title}</strong></p>
 
-            <label htmlFor="rating-user-id">User ID for rating</label>
-            <input
-              id="rating-user-id"
-              name="ratingUserId"
-              type="number"
-              min="1"
-              required
-              value={ratingUserId}
-              disabled={isSavingRating}
-              onChange={(event) => {
-                setRatingUserId(event.target.value)
-                setRatingFeedback(null)
-              }}
-            />
+            {!session && (
+              <>
+                <label htmlFor="rating-user-id">User ID for rating</label>
+                <input
+                  id="rating-user-id"
+                  name="ratingUserId"
+                  type="number"
+                  min="1"
+                  required
+                  value={ratingUserId}
+                  disabled={isSavingRating}
+                  onChange={(event) => {
+                    setRatingUserId(event.target.value)
+                    setRatingFeedback(null)
+                  }}
+                />
+              </>
+            )}
 
             <label htmlFor="movie-rating">Your rating</label>
             <select
