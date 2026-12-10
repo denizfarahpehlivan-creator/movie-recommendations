@@ -5,13 +5,14 @@ from decimal import Decimal
 from fastapi import FastAPI, HTTPException
 from psycopg.errors import ForeignKeyViolation
 #cheaking the ratings if it true
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, EmailStr ,Field
 
 from psycopg.rows import dict_row
 from pathlib import Path
 import pandas as pd
 from joblib import load
 from recommendation_scoring import rank_candidate_movies
+from pwdlib import PasswordHash
 
 app = FastAPI()
 
@@ -200,3 +201,42 @@ def refresh_recommendations(user_id: int):
                 )
 
     return {"user_id": user_id, "recommendations_saved": len(rows)} 
+
+
+password_hasher = PasswordHash.recommended()
+
+
+class RegisterInput(BaseModel):
+    email: EmailStr
+    password: str = Field(min_length=8, max_length=128)
+
+#http://127.0.0.1:8000/docs#/ to try api(swagger UI)
+@app.post("/auth/register", status_code=201)
+def register_user(data: RegisterInput):
+    email = data.email.lower()
+    password_hash = password_hasher.hash(data.password)
+
+    with psycopg.connect(
+        host="127.0.0.1",
+        port=5433,
+        dbname="movie_recommendations",
+        user="movie_app",
+        password=os.environ["MOVIE_DB_PASSWORD"],
+        row_factory=dict_row,
+    ) as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                insert into users (email, password_hash)
+                values (%s, %s)
+                on conflict (email) do nothing
+                returning user_id, email, created_at
+                """,
+                (email, password_hash),
+            )
+            new_user = cur.fetchone()
+
+    if new_user is None:
+        raise HTTPException(status_code=409, detail="Email is already registered.")
+
+    return new_user
