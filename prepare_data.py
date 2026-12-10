@@ -8,6 +8,8 @@ from sklearn.preprocessing import StandardScaler
 from sklearn.metrics import accuracy_score, confusion_matrix, f1_score, precision_score, recall_score
 import argparse#for reading values from terminal it is an modul
 from recommendation_scoring import rank_candidate_movies
+from pathlib import Path
+from joblib import dump
 
 password = getpass("PostgreSQL password :")
 
@@ -125,6 +127,18 @@ model = make_pipeline(
 )
 
 model.fit(X_train, y_train)
+
+model_path = Path(__file__).resolve().with_name("recommendation_model.joblib")
+
+dump(
+    {
+        "model": model,
+        "feature_columns": X_train.columns.tolist(),
+        "fill_value": float(fill_value),
+    },
+    model_path,
+)
+print(f"Saved recommendation model to {model_path}")
 
 predictions = model.predict(X_test)
 probabilities = model.predict_proba(X_test)[:, 1]
