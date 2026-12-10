@@ -93,4 +93,34 @@ def save_rating(user_id: int, movie_id: int, data: RatingInput):
         raise HTTPException(status_code=404, detail="Movie not found.") from exc
 
     return saved_rating
+
+
+@app.get("/users/{user_id}/ratings/{movie_id}")
+def get_rating(user_id: int, movie_id: int):
+    if user_id < 1 or movie_id < 1:
+        raise HTTPException(status_code=422, detail="IDs must be positive.")
+
+    with psycopg.connect(
+        host="127.0.0.1",
+        port=5433,
+        dbname="movie_recommendations",
+        user="movie_app",
+        password=os.environ["MOVIE_DB_PASSWORD"],
+        row_factory=dict_row,
+    ) as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                select rating
+                from ratings
+                where user_id = %s and movie_id = %s
+                """,
+                (user_id, movie_id),
+            )
+            saved_rating = cur.fetchone()
+
+    if saved_rating is None:
+        return {"rating": None}
+
+    return saved_rating
  
