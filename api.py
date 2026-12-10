@@ -6,13 +6,14 @@ from fastapi import FastAPI, HTTPException
 from psycopg.errors import ForeignKeyViolation
 #cheaking the ratings if it true
 from pydantic import BaseModel, EmailStr ,Field
-
 from psycopg.rows import dict_row
 from pathlib import Path
 import pandas as pd
 from joblib import load
 from recommendation_scoring import rank_candidate_movies
 from pwdlib import PasswordHash
+from datetime import UTC, datetime, timedelta
+import jwt # for tokens
 
 app = FastAPI()
 
@@ -240,3 +241,45 @@ def register_user(data: RegisterInput):
         raise HTTPException(status_code=409, detail="Email is already registered.")
 
     return new_user
+
+
+dummy_password_hash = password_hasher.hash("unused-login-placeholder")
+
+
+@app.post("/auth/login")
+def login_user(data: RegisterInput):
+    with psycopg.connect(
+        host="127.0.0.1",
+        port=5433,
+        dbname="movie_recommendations",
+        user="movie_app",
+        password=os.environ["MOVIE_DB_PASSWORD"],
+        row_factory=dict_row,
+    ) as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT user_id, password_hash FROM users WHERE email = %s",
+                (data.email.lower(),),
+            )
+            user = cur.fetchone()
+
+    stored_hash = user["password_hash"] if user else dummy_password_hash
+    password_matches = password_hasher.verify(data.password, stored_hash)
+
+    if user is None or not password_matches:
+        raise HTTPException(status_code=401, detail="Invalid email or password.")
+
+    secret = os.environ.get("MOVIE_JWT_SECRET")
+    if not secret:
+        raise HTTPException(status_code=503, detail="Login is not configured.")
+
+    access_token = jwt.encode(
+        {
+            "sub": str(user["user_id"]),
+            "exp": datetime.now(UTC) + timedelta(minutes=30),
+        },
+        secret,
+        algorithm="HS256",
+    )
+
+    return {"access_token": access_token, "token_type": "bearer"}
