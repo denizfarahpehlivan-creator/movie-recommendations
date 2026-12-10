@@ -1,9 +1,11 @@
+--movies table
 CREATE TABLE IF NOT EXISTS movies (
     movie_id INTEGER PRIMARY KEY,
     title TEXT NOT NULL,
     genres TEXT NOT NULL
 );
 
+--rating table
 CREATE TABLE IF NOT EXISTS ratings (
     user_id INTEGER NOT NULL,
     movie_id INTEGER NOT NULL REFERENCES movies(movie_id),
@@ -13,6 +15,7 @@ CREATE TABLE IF NOT EXISTS ratings (
     PRIMARY KEY (user_id, movie_id)
 );
 
+--recommendations table
 CREATE TABLE IF NOT EXISTS recommendations (
     user_id INTEGER NOT NULL,
     movie_id INTEGER NOT NULL REFERENCES movies(movie_id),
@@ -23,3 +26,11 @@ CREATE TABLE IF NOT EXISTS recommendations (
     UNIQUE (user_id, rank)
 );
 
+--user table, will be effective while login 
+--created_at=records the time when a new record is inserted into a table
+CREATE TABLE IF NOT EXISTS users (
+    user_id INTEGER GENERATED ALWAYS AS IDENTITY (START WITH 1000000) PRIMARY KEY,
+    email TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
