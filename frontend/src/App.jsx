@@ -1,6 +1,6 @@
 import './App.css'
-//usestate keep states update it and render it
-import { useState } from 'react'
+//usestate=keep states update it and render it
+import {useEffect , useState } from 'react'
 
 export default function App() {
 
@@ -10,6 +10,11 @@ export default function App() {
   const [isSavingRating, setIsSavingRating] = useState(false)
   const [ratingFeedback, setRatingFeedback] = useState(null)
   //recommendations keeps the list of movies while setrecommendation update it 
+  const [ratingUserId, setRatingUserId] = useState('')
+  const [ratingValue, setRatingValue] = useState('')
+  const [isLoadingRating, setIsLoadingRating] = useState(false)
+  const [ratingLoadError, setRatingLoadError] = useState('')
+  const selectedMovieId = selectedMovie?.movie_id
   const [recommendations, setRecommendations] = useState(null)
   const [isLoading, setIsLoading] = useState(false)
   const [errorMessage, setErrorMessage] = useState('')
@@ -65,6 +70,48 @@ async function handleMovieSearch(event) {
     setMovieSearchError('Could not search for movies. Please try again.')
   }
 }
+
+useEffect(() => {
+  setRatingValue('')
+  setRatingLoadError('')
+
+  if (!selectedMovieId || !/^[1-9]\d*$/.test(ratingUserId)) {
+    setIsLoadingRating(false)
+    return
+  }
+
+  const controller = new AbortController()
+  setIsLoadingRating(true)
+
+  async function loadRating() {
+    try {
+      const response = await fetch(
+        `/users/${ratingUserId}/ratings/${selectedMovieId}`,
+        { signal: controller.signal },
+      )
+
+      if (!response.ok) {
+        throw new Error(`Rating lookup failed (${response.status})`)
+      }
+
+      const { rating } = await response.json()
+      if (!controller.signal.aborted) {
+        setRatingValue(rating === null ? '' : String(Number(rating)))
+      }
+    } catch {
+      if (!controller.signal.aborted) {
+        setRatingLoadError('Could not load the saved rating.')
+      }
+    } finally {
+      if (!controller.signal.aborted) {
+        setIsLoadingRating(false)
+      }
+    }
+  }
+
+  loadRating()
+  return () => controller.abort()
+}, [ratingUserId, selectedMovieId])
 
 async function handleSaveRating(event) {
   event.preventDefault()
@@ -179,10 +226,30 @@ async function handleSaveRating(event) {
             <p>Selected movie: <strong>{selectedMovie.title}</strong></p>
 
             <label htmlFor="rating-user-id">User ID for rating</label>
-            <input id="rating-user-id" name="ratingUserId" type="number" min="1" required />
+            <input
+              id="rating-user-id"
+              name="ratingUserId"
+              type="number"
+              min="1"
+              required
+              value={ratingUserId}
+              disabled={isSavingRating}
+              onChange={(event) => {
+                setRatingUserId(event.target.value)
+                setRatingFeedback(null)
+              }}
+            />
 
             <label htmlFor="movie-rating">Your rating</label>
-            <select id="movie-rating" name="rating" defaultValue="" required>
+            <select
+              id="movie-rating"
+              name="rating"
+              value={ratingValue}
+              onChange={(event) => setRatingValue(event.target.value)}
+              disabled={isLoadingRating || isSavingRating}
+              required
+            >
+
               <option value="" disabled>Choose a rating</option>
               {[0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5].map((rating) => (
                 <option key={rating} value={rating}>{rating}</option>
@@ -192,6 +259,9 @@ async function handleSaveRating(event) {
             <button type="submit" disabled={isSavingRating}>
               {isSavingRating ? 'Saving…' : 'Save rating'}
             </button>
+
+            {isLoadingRating && <p role="status">Loading saved rating…</p>}
+            {ratingLoadError && <p role="alert">{ratingLoadError}</p>}
 
             {ratingFeedback && (
               <p role={ratingFeedback.success ? 'status' : 'alert'}>
