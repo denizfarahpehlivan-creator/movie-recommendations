@@ -18,6 +18,10 @@ export default function App() {
   const [recommendations, setRecommendations] = useState(null)
   const [isLoading, setIsLoading] = useState(false)
   const [errorMessage, setErrorMessage] = useState('')
+  const [session, setSession] = useState(null)//keeps token and log account
+  const [loginError, setLoginError] = useState('')
+  const [isLoggingIn, setIsLoggingIn] = useState(false)
+
 async function handleSubmit(event) {
   //prevent the page of being refresh
   event.preventDefault()
@@ -137,6 +141,7 @@ async function handleSaveRating(event) {
       throw new Error(`Rating request failed (${response.status})`)
     }
 
+    {/*refresh recomendation for user after rating a movie*/}
     const savedRating = await response.json()
 
     try {
@@ -169,10 +174,85 @@ async function handleSaveRating(event) {
   }
 }
 
+async function handleLogin(event) {
+  event.preventDefault()
+
+  const formData = new FormData(event.currentTarget)
+  const email = formData.get('email')
+  const password = formData.get('password')
+
+  setLoginError('')
+  setIsLoggingIn(true)
+
+  try {
+    const loginResponse = await fetch('/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password }),
+    })
+
+    if (loginResponse.status === 401) {
+      setLoginError('Invalid email or password.')
+      return
+    }
+
+    if (!loginResponse.ok) {
+      throw new Error('Login request failed')
+    }
+
+    const { access_token: accessToken } = await loginResponse.json()
+    const profileResponse = await fetch('/auth/me', {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    })
+
+    if (!profileResponse.ok) {
+      throw new Error('Profile request failed')
+    }
+
+    const user = await profileResponse.json()
+    setSession({ accessToken, user })
+  } catch {
+    setLoginError('Could not sign in. Please try again.')
+  } finally {
+    setIsLoggingIn(false)
+  }
+}
+
   return (
     <main>
       <h1>Movie Recommendation System</h1>
       <p>Discover movies based on your rating history.</p>
+
+      <section>
+        <h2>Account</h2>
+
+        {session ? (
+          <>
+            <p>Signed in as <strong>{session.user.email}</strong></p>
+            <button type="button" onClick={() => setSession(null)}>Sign out</button>
+          </>
+        ) : (
+          <form onSubmit={handleLogin}>
+            <label htmlFor="login-email">Email</label>
+            <input id="login-email" name="email" type="email" autoComplete="email" required />
+
+            <label htmlFor="login-password">Password</label>
+            <input
+              id="login-password"
+              name="password"
+              type="password"
+              autoComplete="current-password"
+              required
+            />
+
+            <button type="submit" disabled={isLoggingIn}>
+              {isLoggingIn ? 'Signing in…' : 'Sign in'}
+            </button>
+
+            {loginError && <p role="alert">{loginError}</p>}
+          </form>
+        )}
+      </section>
 
       <form className="recommendation-form" onSubmit={handleSubmit}>
         <label htmlFor="user-id">MovieLens User ID</label>
