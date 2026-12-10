@@ -27,8 +27,12 @@ export default function App() {
 async function handleSubmit(event) {
   //prevent the page of being refresh
   event.preventDefault()
+  if (isLoading || isLoggingIn) {
+    return
+  }
+
   const formData = new FormData(event.currentTarget)
-  const userId = formData.get('userId')
+  const userId = session ? session.user.user_id : formData.get('userId')
   setRecommendations(null)
   setIsLoading(true)
   setErrorMessage('')
@@ -36,7 +40,9 @@ async function handleSubmit(event) {
   
   //if (!response.ok)=eğer api 404 , 500 gibi hatalar verirse catch bölümüne atla
   try {
-    const response = await fetch(`/users/${userId}/recommendations`)
+    const response = await fetch(`/users/${userId}/recommendations`, {
+      headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
+    })
 
     if (!response.ok) {
       throw new Error(`API error: ${response.status}`)
@@ -221,6 +227,8 @@ async function handleLogin(event) {
 
     const user = await profileResponse.json()
     setRatingFeedback(null)
+    setRecommendations(null)
+    setErrorMessage('')
     setSession({ accessToken, user })
   } catch {
     setLoginError('Could not sign in. Please try again.')
@@ -242,9 +250,11 @@ async function handleLogin(event) {
             <p>Signed in as <strong>{session.user.email}</strong></p>
             <button
               type="button"
-              disabled={isSavingRating}
+              disabled={isSavingRating || isLoading}
               onClick={() => {
                 setRatingFeedback(null)
+                setRecommendations(null)
+                setErrorMessage('')
                 setSession(null)
               }}
             >
@@ -265,7 +275,7 @@ async function handleLogin(event) {
               required
             />
 
-            <button type="submit" disabled={isLoggingIn || isSavingRating}>
+            <button type="submit" disabled={isLoggingIn || isSavingRating || isLoading}>
               {isLoggingIn ? 'Signing in…' : 'Sign in'}
             </button>
 
@@ -275,16 +285,20 @@ async function handleLogin(event) {
       </section>
 
       <form className="recommendation-form" onSubmit={handleSubmit}>
-        <label htmlFor="user-id">MovieLens User ID</label>
-        <input
-          id="user-id"
-          name="userId"
-          type="number"
-          min="1"
-          placeholder="e.g. 1"
-          required
-        />
-        <button type="submit"  disabled={isLoading}>Get Recommendations</button>
+        {!session && (
+          <>
+            <label htmlFor="user-id">MovieLens User ID</label>
+            <input
+              id="user-id"
+              name="userId"
+              type="number"
+              min="1"
+              placeholder="e.g. 1"
+              required
+            />
+          </>
+        )}
+        <button type="submit" disabled={isLoading || isLoggingIn}>Get Recommendations</button>
       </form>
 
       {errorMessage && <p role="alert">{errorMessage}</p>}
