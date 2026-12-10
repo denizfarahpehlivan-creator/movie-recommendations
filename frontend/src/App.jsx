@@ -21,6 +21,8 @@ export default function App() {
   const [session, setSession] = useState(null)//keeps token and log account
   const [loginError, setLoginError] = useState('')
   const [isLoggingIn, setIsLoggingIn] = useState(false)
+  const [isRegistering, setIsRegistering] = useState(false)
+  const [registerMessage, setRegisterMessage] = useState(null)
   const accessToken = session?.accessToken
   const activeRatingUserId = session ? String(session.user.user_id) : ratingUserId
 
@@ -193,6 +195,10 @@ async function handleSaveRating(event) {
 async function handleLogin(event) {
   event.preventDefault()
 
+  if (isLoggingIn || isRegistering) {
+    return
+  }
+
   const formData = new FormData(event.currentTarget)
   const email = formData.get('email')
   const password = formData.get('password')
@@ -229,11 +235,51 @@ async function handleLogin(event) {
     setRatingFeedback(null)
     setRecommendations(null)
     setErrorMessage('')
+    setRegisterMessage(null)
     setSession({ accessToken, user })
   } catch {
     setLoginError('Could not sign in. Please try again.')
   } finally {
     setIsLoggingIn(false)
+  }
+}
+
+async function handleRegister(event) {
+  event.preventDefault()
+  if (isRegistering || isLoggingIn) {
+    return
+  }
+
+  const form = event.currentTarget
+  const formData = new FormData(form)
+  const email = formData.get('email')
+  const password = formData.get('password')
+
+  setRegisterMessage(null)
+  setIsRegistering(true)
+
+  try {
+    const response = await fetch('/auth/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password }),
+    })
+
+    if (response.status === 409) {
+      setRegisterMessage({ success: false, text: 'This email is already registered. Please sign in.' })
+      return
+    }
+
+    if (!response.ok) {
+      throw new Error('Registration request failed')
+    }
+
+    form.reset()
+    setRegisterMessage({ success: true, text: 'Account created. You can now sign in.' })
+  } catch {
+    setRegisterMessage({ success: false, text: 'Could not create your account. Check your details and try again.' })
+  } finally {
+    setIsRegistering(false)
   }
 }
 
@@ -275,11 +321,38 @@ async function handleLogin(event) {
               required
             />
 
-            <button type="submit" disabled={isLoggingIn || isSavingRating || isLoading}>
+            <button type="submit" disabled={isLoggingIn || isSavingRating || isLoading || isRegistering}>
               {isLoggingIn ? 'Signing in…' : 'Sign in'}
             </button>
 
             {loginError && <p role="alert">{loginError}</p>}
+          </form>
+        )}
+        {!session && (
+          <form onSubmit={handleRegister}>
+            <h3>Create an account</h3>
+
+            <label htmlFor="register-email">Email</label>
+            <input id="register-email" name="email" type="email" autoComplete="email" required />
+
+            <label htmlFor="register-password">Password</label>
+            <input
+              id="register-password"
+              name="password"
+              type="password"
+              autoComplete="new-password"
+              minLength={8}
+              maxLength={128}
+              required
+            />
+
+            <button type="submit" disabled={isRegistering || isLoggingIn}>
+              {isRegistering ? 'Creating account…' : 'Create account'}
+            </button>
+
+            {registerMessage && (
+              <p role={registerMessage.success ? 'status' : 'alert'}>{registerMessage.text}</p>
+            )}
           </form>
         )}
       </section>
