@@ -138,10 +138,27 @@ async function handleSaveRating(event) {
     }
 
     const savedRating = await response.json()
-    setRatingFeedback({
-      success: true,
-      message: `Saved rating: ${savedRating.rating}/5`,
-    })
+
+    try {
+      const refreshResponse = await fetch(
+        `/users/${userId}/recommendations/refresh`,
+        { method: 'POST' },
+      )
+
+      if (!refreshResponse.ok) {
+        throw new Error(`Recommendation refresh failed (${refreshResponse.status})`)
+      }
+
+      setRatingFeedback({
+        success: true,
+        message: `Saved rating: ${savedRating.rating}/5. Recommendations updated.`,
+      })
+    } catch {
+      setRatingFeedback({
+        success: false,
+        message: `Saved rating: ${savedRating.rating}/5, but recommendations could not be updated.`,
+      })
+    }
   } catch {
     setRatingFeedback({
       success: false,
