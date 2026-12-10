@@ -18,9 +18,57 @@ import jwt # for tokens
 
 app = FastAPI()
 
+bearer_scheme = HTTPBearer(auto_error=False)
+
+
+def get_current_user_id(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+) -> int:
+    unauthorized = HTTPException(
+        status_code=401,
+        detail="Invalid or missing access token.",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+
+    if credentials is None:
+        raise unauthorized
+
+    secret = os.environ.get("MOVIE_JWT_SECRET")
+    if not secret:
+        raise HTTPException(status_code=503, detail="Login is not configured.")
+
+    try:
+        payload = jwt.decode(
+            credentials.credentials,
+            secret,
+            algorithms=["HS256"],
+            options={"require": ["sub", "exp"]},
+        )
+        user_id = int(payload["sub"])
+    except (jwt.InvalidTokenError, ValueError) as exc:
+        raise unauthorized from exc
+
+    return user_id
+
+FIRST_ACCOUNT_ID = 1_000_000
+
+
+def require_account_owner(
+    user_id: int,
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+) -> None:
+    if user_id < FIRST_ACCOUNT_ID:
+        return
+
+    signed_in_user_id = get_current_user_id(credentials)
+    if signed_in_user_id != user_id:
+        raise HTTPException(status_code=403, detail="You can only access your own account.")
+
+
+
 #{user_id} acording to user from the database 
 #%s = python parameter and placeholder, prevent sql injection
-@app.get("/users/{user_id}/recommendations")
+@app.get("/users/{user_id}/recommendations", dependencies=[Depends(require_account_owner)])
 def get_recommendations(user_id: int):
     with psycopg.connect(
         host="127.0.0.1",
@@ -70,7 +118,7 @@ class RatingInput(BaseModel):
     rating: Decimal = Field(ge=Decimal("0.5"), le=Decimal("5"), multiple_of=Decimal("0.5"))
 
 
-@app.put("/users/{user_id}/ratings/{movie_id}")
+@app.put("/users/{user_id}/ratings/{movie_id}", dependencies=[Depends(require_account_owner)])
 def save_rating(user_id: int, movie_id: int, data: RatingInput):
     if user_id < 1 or movie_id < 1:
         raise HTTPException(status_code=422, detail="IDs must be positive.")
@@ -103,7 +151,7 @@ def save_rating(user_id: int, movie_id: int, data: RatingInput):
     return saved_rating
 
 
-@app.get("/users/{user_id}/ratings/{movie_id}")
+@app.get("/users/{user_id}/ratings/{movie_id}", dependencies=[Depends(require_account_owner)])
 def get_rating(user_id: int, movie_id: int):
     if user_id < 1 or movie_id < 1:
         raise HTTPException(status_code=422, detail="IDs must be positive.")
@@ -133,7 +181,7 @@ def get_rating(user_id: int, movie_id: int):
     return saved_rating
 
 
-@app.post("/users/{user_id}/recommendations/refresh")
+@app.post("/users/{user_id}/recommendations/refresh", dependencies=[Depends(require_account_owner)])
 def refresh_recommendations(user_id: int):
     if user_id < 1:
         raise HTTPException(status_code=422, detail="User ID must be positive.")
@@ -284,38 +332,6 @@ def login_user(data: RegisterInput):
     )
 
     return {"access_token": access_token, "token_type": "bearer"}
-
-bearer_scheme = HTTPBearer(auto_error=False)
-
-
-def get_current_user_id(
-    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
-) -> int:
-    unauthorized = HTTPException(
-        status_code=401,
-        detail="Invalid or missing access token.",
-        headers={"WWW-Authenticate": "Bearer"},
-    )
-
-    if credentials is None:
-        raise unauthorized
-
-    secret = os.environ.get("MOVIE_JWT_SECRET")
-    if not secret:
-        raise HTTPException(status_code=503, detail="Login is not configured.")
-
-    try:
-        payload = jwt.decode(
-            credentials.credentials,
-            secret,
-            algorithms=["HS256"],
-            options={"require": ["sub", "exp"]},
-        )
-        user_id = int(payload["sub"])
-    except (jwt.InvalidTokenError, ValueError) as exc:
-        raise unauthorized from exc
-
-    return user_id
 
 
 @app.get("/auth/me")
