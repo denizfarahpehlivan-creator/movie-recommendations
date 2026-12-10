@@ -2,7 +2,8 @@ import os
 import psycopg
 #to make the rating type suitable tp psql as numeric
 from decimal import Decimal
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from psycopg.errors import ForeignKeyViolation
 #cheaking the ratings if it true
 from pydantic import BaseModel, EmailStr ,Field
@@ -283,3 +284,62 @@ def login_user(data: RegisterInput):
     )
 
     return {"access_token": access_token, "token_type": "bearer"}
+
+bearer_scheme = HTTPBearer(auto_error=False)
+
+
+def get_current_user_id(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+) -> int:
+    unauthorized = HTTPException(
+        status_code=401,
+        detail="Invalid or missing access token.",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+
+    if credentials is None:
+        raise unauthorized
+
+    secret = os.environ.get("MOVIE_JWT_SECRET")
+    if not secret:
+        raise HTTPException(status_code=503, detail="Login is not configured.")
+
+    try:
+        payload = jwt.decode(
+            credentials.credentials,
+            secret,
+            algorithms=["HS256"],
+            options={"require": ["sub", "exp"]},
+        )
+        user_id = int(payload["sub"])
+    except (jwt.InvalidTokenError, ValueError) as exc:
+        raise unauthorized from exc
+
+    return user_id
+
+
+@app.get("/auth/me")
+def get_me(user_id: int = Depends(get_current_user_id)):
+    with psycopg.connect(
+        host="127.0.0.1",
+        port=5433,
+        dbname="movie_recommendations",
+        user="movie_app",
+        password=os.environ["MOVIE_DB_PASSWORD"],
+        row_factory=dict_row,
+    ) as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT user_id, email, created_at FROM users WHERE user_id = %s",
+                (user_id,),
+            )
+            user = cur.fetchone()
+
+    if user is None:
+        raise HTTPException(
+            status_code=401,
+            detail="User account was not found.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    return user
