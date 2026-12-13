@@ -235,3 +235,18 @@ listed movies like spaces and virse versa */
 .recommendation-grid .recommendation-score {
   margin-inline-start: 0;
 }
+
+.movie-poster {
+  display: block;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  border-radius: 8px;
+  background: #292933;
+}
+
+.movie-poster-placeholder {
+  display: grid;
+  place-items: center;
+  color: #c4c4cf;
+}

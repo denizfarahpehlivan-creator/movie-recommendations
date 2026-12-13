@@ -1,6 +1,7 @@
 import './App.css'
 //usestate=keep states update it and render it
 import {useEffect , useState } from 'react'
+import MoviePoster from './MoviePoster'
 
 export default function App() {
 
@@ -384,6 +385,7 @@ async function handleRegister(event) {
         <ol className='recommendation-grid'>
           {recommendations.map((movie) => (
             <li key={movie.movie_id} className="recommendation-item">
+              <MoviePoster key={movie.tmdb_id} tmdbId={movie.tmdb_id} />
               <span className="recommendation-title">{movie.title}</span>
               <span className="recommendation-score">
                 {Math.round(movie.like_probability * 100)}% match
