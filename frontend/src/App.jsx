@@ -482,6 +482,13 @@ async function handleRegister(event) {
         )}
         
       </section>
+      <footer className="site-credits">
+        <h2>Credits</h2>
+        <a href="https://www.themoviedb.org/">
+          <img src="/tmdb-logo.svg" alt="The Movie Database" width="64" />
+        </a>
+        <p>This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+      </footer>
     </main>
   )
 }

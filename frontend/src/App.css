@@ -250,3 +250,9 @@ listed movies like spaces and virse versa */
   place-items: center;
   color: #c4c4cf;
 }
+
+.site-credits {
+  margin-top: 32px;
+  padding: 16px 0;
+  border-top: 1px solid #6464cb;
+}
