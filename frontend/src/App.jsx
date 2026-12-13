@@ -2,6 +2,7 @@ import './App.css'
 //usestate=keep states update it and render it
 import {useEffect , useState } from 'react'
 import MoviePoster from './MoviePoster'
+import MyRatings from './MyRatings'
 
 export default function App() {
 
@@ -19,6 +20,7 @@ export default function App() {
   const [isLoading, setIsLoading] = useState(false)
   const [errorMessage, setErrorMessage] = useState('')
   const [session, setSession] = useState(null)//keeps token and log account
+  const [activePage, setActivePage] = useState('movies')
   const [loginError, setLoginError] = useState('')
   const [isLoggingIn, setIsLoggingIn] = useState(false)
   const [isRegistering, setIsRegistering] = useState(false)
@@ -300,6 +302,7 @@ async function handleRegister(event) {
                 setRatingFeedback(null)
                 setRecommendations(null)
                 setErrorMessage('')
+                setActivePage('movies')
                 setSession(null)
               }}
             >
@@ -357,6 +360,29 @@ async function handleRegister(event) {
       </section>
 
       {session && (
+        <nav aria-label="Account pages">
+          <button
+            type="button"
+            aria-pressed={activePage === 'movies'}
+            onClick={() => setActivePage('movies')}
+          >
+            Movies
+          </button>
+          <button
+            type="button"
+            aria-pressed={activePage === 'ratings'}
+            onClick={() => setActivePage('ratings')}
+          >
+            My Ratings
+          </button>
+        </nav>
+      )}
+
+      {session && activePage === 'ratings' && (
+        <MyRatings accessToken={accessToken} />
+      )}
+
+      {session && activePage === 'movies' && (
         <>
           <form className="form-panel" onSubmit={handleSubmit}>
             <button type="submit" disabled={isLoading || isLoggingIn}>Get Recommendations</button>

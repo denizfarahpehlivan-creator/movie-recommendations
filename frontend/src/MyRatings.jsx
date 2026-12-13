@@ -1,0 +1,55 @@
+import { useEffect, useState } from 'react'
+
+export default function MyRatings({ accessToken }) {
+  const [ratings, setRatings] = useState(null)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    const controller = new AbortController()
+
+    async function loadRatings() {
+      try {
+        const response = await fetch('/users/me/ratings', {
+          headers: { Authorization: `Bearer ${accessToken}` },
+          signal: controller.signal,
+        })
+
+        if (!response.ok) {
+          throw new Error(`API error: ${response.status}`)
+        }
+
+        setRatings(await response.json())
+      } catch {
+        if (!controller.signal.aborted) {
+          setError('Could not load your ratings.')
+        }
+      }
+    }
+
+    loadRatings()
+    return () => controller.abort()
+  }, [accessToken])
+
+  return (
+    <section>
+      <h2>My Ratings</h2>
+
+      {error && <p role="alert">{error}</p>}
+      {!error && ratings === null && <p role="status">Loading ratings…</p>}
+      {ratings?.length === 0 && <p>You haven’t rated any movies yet.</p>}
+
+      {ratings?.length > 0 && (
+        <ul>
+          {ratings.map(({ movie_id, title, rating, rated_at }) => (
+            <li key={movie_id}>
+              <strong>{title}</strong> · {rating}/5 ·{' '}
+              <time dateTime={rated_at}>
+                {new Date(rated_at).toLocaleDateString()}
+              </time>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
