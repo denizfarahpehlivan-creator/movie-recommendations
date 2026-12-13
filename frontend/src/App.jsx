@@ -523,6 +523,9 @@ async function handleRegister(event) {
                   <li key={movie.movie_id} className="recommendation-item">
                     <MoviePoster key={movie.tmdb_id} tmdbId={movie.tmdb_id} />
                     <span className="recommendation-title">{movie.title}</span>
+                    {movie.genres && movie.genres !== '(no genres listed)' && (
+                      <span>{movie.genres.split('|').join(' · ')}</span>
+                    )}
                     <span className="recommendation-score">
                       {Math.round(movie.like_probability * 100)}% match
                     </span>

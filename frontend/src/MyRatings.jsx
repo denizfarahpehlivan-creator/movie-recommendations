@@ -41,12 +41,17 @@ export default function MyRatings({ accessToken }) {
 
       {ratings?.length > 0 && (
         <ul className="recommendation-grid ratings-grid">
-          {ratings.map(({ movie_id, title, rating, rated_at, tmdb_id }) => (
+          {ratings.map(({ movie_id, title, rating, rated_at, tmdb_id, genres }) => (
             <li key={movie_id} className="recommendation-item">
               <MoviePoster tmdbId={tmdb_id} />
               <strong>
                 {title.replace(/^(.+), (The|A|An)( \(\d{4}\))?$/, '$2 $1$3')}
               </strong>
+              
+              {genres && genres !== '(no genres listed)' && (
+                <span>{genres.split('|').join(' · ')}</span>
+              )}
+
               <div className="rating-details">
                 <span className="rating-score">{rating}/5</span>
                 <time dateTime={rated_at}>
