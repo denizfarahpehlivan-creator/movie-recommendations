@@ -381,7 +381,7 @@ async function handleRegister(event) {
       )}
 
       {recommendations?.length > 0 && (
-        <ol>
+        <ol className='recommendation-grid'>
           {recommendations.map((movie) => (
             <li key={movie.movie_id} className="recommendation-item">
               <span className="recommendation-title">{movie.title}</span>

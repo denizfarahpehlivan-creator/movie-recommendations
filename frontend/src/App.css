@@ -211,3 +211,27 @@ listed movies like spaces and virse versa */
   display: inline-block;
   margin-inline-start: 8px;
 }
+
+
+.recommendation-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 16px;
+  padding-inline-start: 0;
+  list-style: none;
+}
+
+.recommendation-grid .recommendation-item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 16px;
+  border: 1px solid #46464f;
+  border-radius: 12px;
+  text-align: left;
+}
+
+.recommendation-grid .recommendation-score {
+  margin-inline-start: 0;
+}
