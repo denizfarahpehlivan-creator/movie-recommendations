@@ -15,6 +15,9 @@ from recommendation_scoring import rank_candidate_movies
 from pwdlib import PasswordHash
 from datetime import UTC, datetime, timedelta
 import jwt # for tokens
+import json
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
 
 app = FastAPI()
 
@@ -359,3 +362,33 @@ def get_me(user_id: int = Depends(get_current_user_id)):
         )
 
     return user
+
+
+@app.get("/movies/tmdb/{tmdb_id}/poster")
+def get_movie_poster(tmdb_id: int):
+    if tmdb_id < 1:
+        raise HTTPException(status_code=422, detail="TMDB ID must be positive.")
+
+    token = os.environ.get("TMDB_READ_TOKEN")
+    if not token:
+        raise HTTPException(status_code=503, detail="Poster lookup is not configured.")
+
+    request = Request(
+        f"https://api.themoviedb.org/3/movie/{tmdb_id}",
+        headers={"Authorization": f"Bearer {token}", "Accept": "application/json"},
+    )
+
+    try:
+        with urlopen(request, timeout=5) as response:
+            movie = json.load(response)
+    except HTTPError as exc:
+        if exc.code == 404:
+            return {"poster_url": None}
+        raise HTTPException(status_code=502, detail="TMDB request failed.") from exc
+    except (URLError, TimeoutError, ValueError) as exc:
+        raise HTTPException(status_code=502, detail="Could not read the TMDB response.") from exc
+
+    poster_path = movie.get("poster_path")
+    return {
+        "poster_url": f"https://image.tmdb.org/t/p/w342{poster_path}" if poster_path else None,
+    }
