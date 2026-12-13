@@ -20,6 +20,9 @@ export default function App() {
   const [isLoading, setIsLoading] = useState(false)
   const [errorMessage, setErrorMessage] = useState('')
   const [session, setSession] = useState(null)//keeps token and log account
+  const [isRestoringSession, setIsRestoringSession] = useState(
+    () => Boolean(sessionStorage.getItem('movieAccessToken')),
+  )
   const [activePage, setActivePage] = useState('movies')
   const [loginError, setLoginError] = useState('')
   const [isLoggingIn, setIsLoggingIn] = useState(false)
@@ -27,6 +30,47 @@ export default function App() {
   const [registerMessage, setRegisterMessage] = useState(null)
   const accessToken = session?.accessToken
   const activeRatingUserId = session ? String(session.user.user_id) : ''
+
+  useEffect(() => {
+    const token = sessionStorage.getItem('movieAccessToken')
+    if (!token) return
+
+    const controller = new AbortController()
+
+    async function restoreSession() {
+      try {
+        const response = await fetch('/auth/me', {
+          headers: { Authorization: `Bearer ${token}` },
+          signal: controller.signal,
+        })
+
+        if (controller.signal.aborted) return
+
+        if (response.status === 401) {
+          sessionStorage.removeItem('movieAccessToken')
+          return
+        }
+
+        if (response.ok) {
+          const user = await response.json()
+          if (!controller.signal.aborted) {
+            setSession({ accessToken: token, user })
+          }
+        }
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          console.error('Could not restore session', error)
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setIsRestoringSession(false)
+        }
+      }
+    }
+
+    restoreSession()
+    return () => controller.abort()
+  }, [])
 
 async function handleSubmit(event) {
   //prevent the page of being refresh
@@ -237,6 +281,7 @@ async function handleLogin(event) {
     setRecommendations(null)
     setErrorMessage('')
     setRegisterMessage(null)
+    sessionStorage.setItem('movieAccessToken', accessToken)
     setSession({ accessToken, user })
   } catch {
     setLoginError('Could not sign in. Please try again.')
@@ -289,6 +334,9 @@ async function handleRegister(event) {
       <h1>Movie Recommendation System</h1>
       <p>Discover movies based on your rating history.</p>
 
+      {isRestoringSession ? (
+        <p role="status">Restoring session…</p>
+      ) : (
       <section>
         {!session && <h2>Account</h2>}
 
@@ -303,6 +351,7 @@ async function handleRegister(event) {
                 setRecommendations(null)
                 setErrorMessage('')
                 setActivePage('movies')
+                sessionStorage.removeItem('movieAccessToken')
                 setSession(null)
               }}
             >
@@ -358,6 +407,7 @@ async function handleRegister(event) {
           </form>
         )}
       </section>
+      )}
 
       {session && (
         <nav className="page-nav" aria-label="Account pages">
