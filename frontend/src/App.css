@@ -256,3 +256,26 @@ listed movies like spaces and virse versa */
   padding: 16px 0;
   border-top: 1px solid #6464cb;
 }
+
+.form-panel {
+  display: grid;
+  gap: 10px;
+  width: min(100%, 420px);
+  box-sizing: border-box;
+  margin: 16px auto;
+  padding: 16px;
+  border: 1px solid #c9c9e7;
+  border-radius: 15px;
+  text-align: left;
+}
+
+.form-panel input,
+.form-panel select,
+.form-panel button {
+  box-sizing: border-box;
+  min-width: 0;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font: inherit;
+}

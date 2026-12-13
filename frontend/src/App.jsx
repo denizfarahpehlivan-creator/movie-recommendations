@@ -309,7 +309,7 @@ async function handleRegister(event) {
             </button>
           </>
         ) : (
-          <form onSubmit={handleLogin}>
+          <form className="form-panel" onSubmit={handleLogin}>
             <label htmlFor="login-email">Email</label>
             <input id="login-email" name="email" type="email" autoComplete="email" required />
 
@@ -330,7 +330,7 @@ async function handleRegister(event) {
           </form>
         )}
         {!session && (
-          <form onSubmit={handleRegister}>
+          <form className="form-panel" onSubmit={handleRegister}>
             <h3>Create an account</h3>
 
             <label htmlFor="register-email">Email</label>
@@ -397,7 +397,7 @@ async function handleRegister(event) {
       <section>
         <h2>Find a movie</h2>
 
-        <form onSubmit={handleMovieSearch}>
+        <form className="form-panel" onSubmit={handleMovieSearch}>
           <label htmlFor="movie-query">Movie title</label>
           <input id="movie-query" name="movieQuery" type="search" required />
           <button type="submit">Search</button>
@@ -428,7 +428,7 @@ async function handleRegister(event) {
 
         
         {selectedMovie && (
-          <form key={selectedMovie.movie_id} onSubmit={handleSaveRating}>
+          <form className="form-panel" key={selectedMovie.movie_id} onSubmit={handleSaveRating}>
             <p>Selected movie: <strong>{selectedMovie.title}</strong></p>
 
             {!session && (
