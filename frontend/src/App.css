@@ -265,3 +265,18 @@ listed movies like spaces and virse versa */
   border-radius: 8px;
   font: inherit;
 }
+
+/*page space*/
+#root > main {
+  padding: 24px clamp(16px, 4vw, 48px) 32px;
+}
+
+#root > main > h1 {
+  margin: 0 0 12px;
+  font-size: clamp(30px, 5vw, 56px);
+  line-height: 1.15;
+}
+
+#root > main > section {
+  margin-block-start: 32px;
+}
