@@ -107,7 +107,7 @@ def search_movies(q: str = ""):
         with conn.cursor() as cur:
             cur.execute(
                 """
-                SELECT movie_id, title, genres
+                SELECT movie_id, title, genres, tmdb_id
                 FROM movies
                 WHERE strpos(lower(title), lower(%s)) > 0
                 ORDER BY title, movie_id

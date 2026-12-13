@@ -409,7 +409,8 @@ async function handleRegister(event) {
                         setRatingFeedback(null)
                       }}
                     >
-                      {movie.title}
+                      <MoviePoster tmdbId={movie.tmdb_id} />
+                      <span>{movie.title}</span>
                     </button>
                   </li>
                 ))}
