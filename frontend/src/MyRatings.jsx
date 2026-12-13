@@ -42,10 +42,19 @@ export default function MyRatings({ accessToken }) {
         <ul>
           {ratings.map(({ movie_id, title, rating, rated_at }) => (
             <li key={movie_id}>
-              <strong>{title}</strong> · {rating}/5 ·{' '}
-              <time dateTime={rated_at}>
-                {new Date(rated_at).toLocaleDateString()}
-              </time>
+             <strong>
+                {title.replace(/^(.+), (The|A|An)( \(\d{4}\))?$/, '$2 $1$3')}
+             </strong>
+              <div>
+                {rating}/5 ·{' '}
+                <time dateTime={rated_at}>
+                    {new Date(rated_at).toLocaleDateString('en-GB', {
+                    day: 'numeric',
+                    month: 'short',
+                    year: 'numeric',
+                    })}
+                </time>
+              </div>
             </li>
           ))}
         </ul>
