@@ -183,20 +183,6 @@
   }
 }
 
-.recommendation-form {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-}
-
-@media (max-width: 600px) {
-  .recommendation-form {
-    flex-direction: column;
-  }
-}
-
 /*organize titels with bigger rfont and deal with the view of the 
 listed movies like spaces and virse versa */
 .recommendation-item {

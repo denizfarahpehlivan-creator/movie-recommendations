@@ -358,7 +358,7 @@ async function handleRegister(event) {
         )}
       </section>
 
-      <form className="recommendation-form" onSubmit={handleSubmit}>
+      <form className="form-panel" onSubmit={handleSubmit}>
         {!session && (
           <>
             <label htmlFor="user-id">MovieLens User ID</label>
