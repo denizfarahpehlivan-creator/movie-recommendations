@@ -285,15 +285,15 @@ async function handleRegister(event) {
 }
 
   return (
-    <main>
+    <main className="app-shell">
       <h1>Movie Recommendation System</h1>
       <p>Discover movies based on your rating history.</p>
 
       <section>
-        <h2>Account</h2>
+        {!session && <h2>Account</h2>}
 
         {session ? (
-          <>
+          <div className="account-bar">
             <p>Signed in as <strong>{session.user.email}</strong></p>
             <button
               type="button"
@@ -308,7 +308,7 @@ async function handleRegister(event) {
             >
               Sign out
             </button>
-          </>
+          </div>
         ) : (
           <form className="form-panel" onSubmit={handleLogin}>
             <label htmlFor="login-email">Email</label>
@@ -360,7 +360,7 @@ async function handleRegister(event) {
       </section>
 
       {session && (
-        <nav aria-label="Account pages">
+        <nav className="page-nav" aria-label="Account pages">
           <button
             type="button"
             aria-pressed={activePage === 'movies'}
@@ -384,30 +384,7 @@ async function handleRegister(event) {
 
       {session && activePage === 'movies' && (
         <>
-          <form className="form-panel" onSubmit={handleSubmit}>
-            <button type="submit" disabled={isLoading || isLoggingIn}>Get Recommendations</button>
-          </form>
-
-          {errorMessage && <p role="alert">{errorMessage}</p>}
-          {isLoading && <p role="status">Loading recommendations…</p>}
-          {recommendations?.length === 0 && (
-            <p>No recommendations found for this user.</p>
-          )}
-
-          {recommendations?.length > 0 && (
-            <ol className='recommendation-grid'>
-              {recommendations.map((movie) => (
-                <li key={movie.movie_id} className="recommendation-item">
-                  <MoviePoster key={movie.tmdb_id} tmdbId={movie.tmdb_id} />
-                  <span className="recommendation-title">{movie.title}</span>
-                  <span className="recommendation-score">
-                    {Math.round(movie.like_probability * 100)}% match
-                  </span>
-                </li>
-              ))}
-            </ol>
-          )}
-          <section>
+          <section className="content-panel">
             <h2>Find a movie</h2>
 
             <form className="form-panel" onSubmit={handleMovieSearch}>
@@ -421,7 +398,7 @@ async function handleRegister(event) {
             {movieSearchResults?.length === 0 && <p>No matching movies found.</p>}
 
             {movieSearchResults?.length > 0 && (
-              <ul>
+              <ul className="search-results">
                 {movieSearchResults.map((movie) => (
                   <li key={movie.movie_id}>
                     <button
@@ -475,6 +452,33 @@ async function handleRegister(event) {
               </form>
             )}
 
+          </section>
+
+          <section className="content-panel">
+            <h2>Recommendations</h2>
+            <form className="form-panel" onSubmit={handleSubmit}>
+              <button type="submit" disabled={isLoading || isLoggingIn}>Get Recommendations</button>
+            </form>
+
+            {errorMessage && <p role="alert">{errorMessage}</p>}
+            {isLoading && <p role="status">Loading recommendations…</p>}
+            {recommendations?.length === 0 && (
+              <p>No recommendations found for this user.</p>
+            )}
+
+            {recommendations?.length > 0 && (
+              <ol className='recommendation-grid'>
+                {recommendations.map((movie) => (
+                  <li key={movie.movie_id} className="recommendation-item">
+                    <MoviePoster key={movie.tmdb_id} tmdbId={movie.tmdb_id} />
+                    <span className="recommendation-title">{movie.title}</span>
+                    <span className="recommendation-score">
+                      {Math.round(movie.like_probability * 100)}% match
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            )}
           </section>
         </>
       )}

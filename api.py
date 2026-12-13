@@ -376,7 +376,7 @@ def list_my_ratings(user_id: int = Depends(get_current_user_id)):
         with conn.cursor() as cur:
             cur.execute(
                 """
-                SELECT r.movie_id, m.title, r.rating, r.rated_at
+                SELECT r.movie_id, m.title, r.rating, r.rated_at, m.tmdb_id
                 FROM ratings AS r
                 JOIN movies AS m 
                 using (movie_id)
