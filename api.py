@@ -363,6 +363,30 @@ def get_me(user_id: int = Depends(get_current_user_id)):
 
     return user
 
+@app.get("/users/me/ratings")
+def list_my_ratings(user_id: int = Depends(get_current_user_id)):
+    with psycopg.connect(
+        host="127.0.0.1",
+        port=5433,
+        dbname="movie_recommendations",
+        user="movie_app",
+        password=os.environ["MOVIE_DB_PASSWORD"],
+        row_factory=dict_row,
+    ) as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT r.movie_id, m.title, r.rating, r.rated_at
+                FROM ratings AS r
+                JOIN movies AS m 
+                using (movie_id)
+                WHERE r.user_id = %s
+                ORDER BY r.rated_at DESC, r.movie_id ASC
+                """,
+                (user_id,),
+            )
+            return cur.fetchall()
+        
 
 @app.get("/movies/tmdb/{tmdb_id}/poster")
 def get_movie_poster(tmdb_id: int):
