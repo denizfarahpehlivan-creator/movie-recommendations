@@ -11,7 +11,6 @@ export default function App() {
   const [isSavingRating, setIsSavingRating] = useState(false)
   const [ratingFeedback, setRatingFeedback] = useState(null)
   //recommendations keeps the list of movies while setrecommendation update it 
-  const [ratingUserId, setRatingUserId] = useState('')
   const [ratingValue, setRatingValue] = useState('')
   const [isLoadingRating, setIsLoadingRating] = useState(false)
   const [ratingLoadError, setRatingLoadError] = useState('')
@@ -25,17 +24,16 @@ export default function App() {
   const [isRegistering, setIsRegistering] = useState(false)
   const [registerMessage, setRegisterMessage] = useState(null)
   const accessToken = session?.accessToken
-  const activeRatingUserId = session ? String(session.user.user_id) : ratingUserId
+  const activeRatingUserId = session ? String(session.user.user_id) : ''
 
 async function handleSubmit(event) {
   //prevent the page of being refresh
   event.preventDefault()
-  if (isLoading || isLoggingIn) {
+  if (!session || isLoading || isLoggingIn) {
     return
   }
 
-  const formData = new FormData(event.currentTarget)
-  const userId = session ? session.user.user_id : formData.get('userId')
+  const userId = session.user.user_id
   setRecommendations(null)
   setIsLoading(true)
   setErrorMessage('')
@@ -358,130 +356,102 @@ async function handleRegister(event) {
         )}
       </section>
 
-      <form className="form-panel" onSubmit={handleSubmit}>
-        {!session && (
-          <>
-            <label htmlFor="user-id">MovieLens User ID</label>
-            <input
-              id="user-id"
-              name="userId"
-              type="number"
-              min="1"
-              placeholder="e.g. 1"
-              required
-            />
-          </>
-        )}
-        <button type="submit" disabled={isLoading || isLoggingIn}>Get Recommendations</button>
-      </form>
-
-      {errorMessage && <p role="alert">{errorMessage}</p>}
-      {isLoading && <p role="status">Loading recommendations…</p>}
-      {recommendations?.length === 0 && (
-        <p>No recommendations found for this user.</p>
-      )}
-
-      {recommendations?.length > 0 && (
-        <ol className='recommendation-grid'>
-          {recommendations.map((movie) => (
-            <li key={movie.movie_id} className="recommendation-item">
-              <MoviePoster key={movie.tmdb_id} tmdbId={movie.tmdb_id} />
-              <span className="recommendation-title">{movie.title}</span>
-              <span className="recommendation-score">
-                {Math.round(movie.like_probability * 100)}% match
-              </span>
-            </li>
-          ))}
-        </ol>
-      )}
-      <section>
-        <h2>Find a movie</h2>
-
-        <form className="form-panel" onSubmit={handleMovieSearch}>
-          <label htmlFor="movie-query">Movie title</label>
-          <input id="movie-query" name="movieQuery" type="search" required />
-          <button type="submit">Search</button>
-        </form>
-
-        {movieSearchError && <p role="alert">{movieSearchError}</p>}
-
-        {movieSearchResults?.length === 0 && <p>No matching movies found.</p>}
-
-        {movieSearchResults?.length > 0 && (
-          <ul>
-            {movieSearchResults.map((movie) => (
-              <li key={movie.movie_id}>
-                <button
-                  type="button"
-                  disabled={isSavingRating}
-                  onClick={() => {
-                    setSelectedMovie(movie)
-                    setRatingFeedback(null)
-                  }}
-                >
-                  {movie.title}
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-
-        
-        {selectedMovie && (
-          <form className="form-panel" key={selectedMovie.movie_id} onSubmit={handleSaveRating}>
-            <p>Selected movie: <strong>{selectedMovie.title}</strong></p>
-
-            {!session && (
-              <>
-                <label htmlFor="rating-user-id">User ID for rating</label>
-                <input
-                  id="rating-user-id"
-                  name="ratingUserId"
-                  type="number"
-                  min="1"
-                  required
-                  value={ratingUserId}
-                  disabled={isSavingRating}
-                  onChange={(event) => {
-                    setRatingUserId(event.target.value)
-                    setRatingFeedback(null)
-                  }}
-                />
-              </>
-            )}
-
-            <label htmlFor="movie-rating">Your rating</label>
-            <select
-              id="movie-rating"
-              name="rating"
-              value={ratingValue}
-              onChange={(event) => setRatingValue(event.target.value)}
-              disabled={isLoadingRating || isSavingRating}
-              required
-            >
-
-              <option value="" disabled>Choose a rating</option>
-              {[0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5].map((rating) => (
-                <option key={rating} value={rating}>{rating}</option>
-              ))}
-            </select>
-
-            <button type="submit" disabled={isSavingRating}>
-              {isSavingRating ? 'Saving…' : 'Save rating'}
-            </button>
-
-            {isLoadingRating && <p role="status">Loading saved rating…</p>}
-            {ratingLoadError && <p role="alert">{ratingLoadError}</p>}
-
-            {ratingFeedback && (
-              <p role={ratingFeedback.success ? 'status' : 'alert'}>
-                {ratingFeedback.message}
-              </p>
-            )}
+      {session && (
+        <>
+          <form className="form-panel" onSubmit={handleSubmit}>
+            <button type="submit" disabled={isLoading || isLoggingIn}>Get Recommendations</button>
           </form>
-        )}
-        
-      </section>
+
+          {errorMessage && <p role="alert">{errorMessage}</p>}
+          {isLoading && <p role="status">Loading recommendations…</p>}
+          {recommendations?.length === 0 && (
+            <p>No recommendations found for this user.</p>
+          )}
+
+          {recommendations?.length > 0 && (
+            <ol className='recommendation-grid'>
+              {recommendations.map((movie) => (
+                <li key={movie.movie_id} className="recommendation-item">
+                  <MoviePoster key={movie.tmdb_id} tmdbId={movie.tmdb_id} />
+                  <span className="recommendation-title">{movie.title}</span>
+                  <span className="recommendation-score">
+                    {Math.round(movie.like_probability * 100)}% match
+                  </span>
+                </li>
+              ))}
+            </ol>
+          )}
+          <section>
+            <h2>Find a movie</h2>
+
+            <form className="form-panel" onSubmit={handleMovieSearch}>
+              <label htmlFor="movie-query">Movie title</label>
+              <input id="movie-query" name="movieQuery" type="search" required />
+              <button type="submit">Search</button>
+            </form>
+
+            {movieSearchError && <p role="alert">{movieSearchError}</p>}
+
+            {movieSearchResults?.length === 0 && <p>No matching movies found.</p>}
+
+            {movieSearchResults?.length > 0 && (
+              <ul>
+                {movieSearchResults.map((movie) => (
+                  <li key={movie.movie_id}>
+                    <button
+                      type="button"
+                      disabled={isSavingRating}
+                      onClick={() => {
+                        setSelectedMovie(movie)
+                        setRatingFeedback(null)
+                      }}
+                    >
+                      {movie.title}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+
+            {selectedMovie && (
+              <form className="form-panel" key={selectedMovie.movie_id} onSubmit={handleSaveRating}>
+                <p>Selected movie: <strong>{selectedMovie.title}</strong></p>
+
+                <label htmlFor="movie-rating">Your rating</label>
+                <select
+                  id="movie-rating"
+                  name="rating"
+                  value={ratingValue}
+                  onChange={(event) => setRatingValue(event.target.value)}
+                  disabled={isLoadingRating || isSavingRating}
+                  required
+                >
+
+                  <option value="" disabled>Choose a rating</option>
+                  {[0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5].map((rating) => (
+                    <option key={rating} value={rating}>{rating}</option>
+                  ))}
+                </select>
+
+                <button type="submit" disabled={isSavingRating}>
+                  {isSavingRating ? 'Saving…' : 'Save rating'}
+                </button>
+
+                {isLoadingRating && <p role="status">Loading saved rating…</p>}
+                {ratingLoadError && <p role="alert">{ratingLoadError}</p>}
+
+                {ratingFeedback && (
+                  <p role={ratingFeedback.success ? 'status' : 'alert'}>
+                    {ratingFeedback.message}
+                  </p>
+                )}
+              </form>
+            )}
+
+          </section>
+        </>
+      )}
       <footer className="site-credits">
         <h2>Credits</h2>
         <a href="https://www.themoviedb.org/">
