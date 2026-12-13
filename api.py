@@ -80,8 +80,8 @@ def get_recommendations(user_id: int):
     ) as conn:
         with conn.cursor() as cur:
             cur.execute("""
-                SELECT r.rank, r.movie_id, m.title,
-                       r.probability AS like_probability
+                SELECT r.rank, r.movie_id, m.title, m.tmdb_id,
+                r.probability AS like_probability
                 FROM recommendations AS r
                 JOIN movies AS m 
                 using (movie_id)
