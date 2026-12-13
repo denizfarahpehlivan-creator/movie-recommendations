@@ -1,0 +1,6 @@
+*
+!Dockerfile
+!requirements.txt
+!api.py
+!prepare_data.py
+!recommendation_scoring.py

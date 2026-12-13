@@ -1,3 +1,4 @@
+import os
 from getpass import getpass
 #pandas used to read, clean , convert and analys all datas in table form 
 import pandas as pd
@@ -11,11 +12,13 @@ from recommendation_scoring import rank_candidate_movies
 from pathlib import Path
 from joblib import dump
 
-password = getpass("PostgreSQL password :")
+db_host = os.environ.get("MOVIE_DB_HOST", "127.0.0.1")
+db_port = int(os.environ.get("MOVIE_DB_PORT", "5433"))
+password = os.environ.get("MOVIE_DB_PASSWORD") or getpass("PostgreSQL password :")
 
 with psycopg.connect(
-    host= "127.0.0.1",
-    port = 5433,
+    host=db_host,
+    port=db_port,
     dbname= "movie_recommendations",
     user= "movie_app",
     password=password,
@@ -128,7 +131,7 @@ model = make_pipeline(
 
 model.fit(X_train, y_train)
 
-model_path = Path(__file__).resolve().with_name("recommendation_model.joblib")
+model_path = Path(os.environ.get("MOVIE_MODEL_PATH", Path(__file__).with_name("recommendation_model.joblib")))
 
 dump(
     {
@@ -171,8 +174,8 @@ print(f"\nMajority-class baseline: {y_test.value_counts(normalize=True).max():.3
 def generate_recommendations(user_id):
 
     with psycopg.connect(
-        host="127.0.0.1",
-        port=5433,
+        host=db_host,
+        port=db_port,
         dbname="movie_recommendations",
         user="movie_app",
         password=password,
@@ -200,7 +203,9 @@ def generate_recommendations(user_id):
         print(f"No unrated movies found for user {user_id}.")
         return
 
-    user_ratings = ratings_df.loc[ratings_df["user_id"] == user_id, "rating"]
+    user_ratings = ratings_df.loc[
+         ratings_df["user_id"] == user_id, ["rating", "genres"]
+    ]
 
     top_5 = rank_candidate_movies(
         candidates,
@@ -226,8 +231,8 @@ def generate_recommendations(user_id):
     ]
 
     with psycopg.connect(
-        host="127.0.0.1",
-        port=5433,
+        host=db_host,
+        port=db_port,
         dbname="movie_recommendations",
         user="movie_app",
         password=password,

@@ -6,7 +6,7 @@ def rank_candidate_movies(candidates, user_ratings, model, feature_columns, fill
     )
 
     candidate_features["prior_rating_count"] = len(user_ratings)
-    candidate_features["prior_rating_mean"] = user_ratings.mean()
+    candidate_features["prior_rating_mean"] = user_ratings["rating"].mean()
 
     candidate_features = candidate_features.reindex(
         columns=feature_columns,
@@ -17,9 +17,33 @@ def rank_candidate_movies(candidates, user_ratings, model, feature_columns, fill
     })
 
     probabilities = model.predict_proba(candidate_features)[:, 1]
-    scored_movies = candidates.assign(like_probability=probabilities)
+
+    genre_ratings = user_ratings.assign(
+        genre=user_ratings["genres"].str.split("|"),
+        preference=(user_ratings["rating"] - 2.75) / 2.25,
+    ).explode("genre")
+    genre_ratings = genre_ratings[
+        genre_ratings["genre"] != "(no genres listed)"
+    ]
+
+    genre_stats = genre_ratings.groupby("genre")["preference"].agg(["sum", "count"])
+    genre_preferences = genre_stats["sum"] / (genre_stats["count"] + 2)
+
+    candidate_genres = candidates["genres"].str.split("|").explode()
+    candidate_preferences = (
+        candidate_genres.map(genre_preferences)
+        .fillna(0)
+        .groupby(level=0)
+        .mean()
+        .reindex(candidates.index, fill_value=0)
+    )
+
+    scored_movies = candidates.assign(
+        like_probability=probabilities,
+        ranking_score=probabilities + 0.25 * candidate_preferences,
+    )
 
     return scored_movies.sort_values(
-        ["like_probability", "movie_id"],
+        ["ranking_score", "movie_id"],
         ascending=[False, True],
     ).head(5)

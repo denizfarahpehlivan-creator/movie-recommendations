@@ -12,6 +12,34 @@ services:
     # for 5432 port of psql
     volumes:
       - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U movie_app -d movie_recommendations"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  api:
+    build: .
+    environment:
+      MOVIE_DB_HOST: db
+      MOVIE_DB_PORT: "5432"
+      MOVIE_DB_PASSWORD: ${MOVIE_DB_PASSWORD}
+      MOVIE_JWT_SECRET: ${MOVIE_JWT_SECRET:-}
+      TMDB_READ_TOKEN: ${TMDB_READ_TOKEN:-}
+      MOVIE_MODEL_PATH: /models/recommendation_model.joblib
+    volumes:
+      - modeldata:/models
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "127.0.0.1:8080:80"
+    depends_on:
+      - api
 
 volumes:
   pgdata:
+  modeldata:

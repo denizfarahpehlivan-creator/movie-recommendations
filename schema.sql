@@ -2,7 +2,8 @@
 CREATE TABLE IF NOT EXISTS movies (
     movie_id INTEGER PRIMARY KEY,
     title TEXT NOT NULL,
-    genres TEXT NOT NULL
+    genres TEXT NOT NULL,
+    tmdb_id INTEGER
 );
 
 --rating table
@@ -20,7 +21,7 @@ CREATE TABLE IF NOT EXISTS recommendations (
     user_id INTEGER NOT NULL,
     movie_id INTEGER NOT NULL REFERENCES movies(movie_id),
     rank INTEGER NOT NULL CHECK (rank BETWEEN 1 AND 5),
-    --0 for ratings under 4 , and 1 for ratings higher then 4
+    -- Estimated probability that the user would rate this movie at least 4 stars.
     probability DOUBLE PRECISION NOT NULL CHECK (probability BETWEEN 0 AND 1),
     PRIMARY KEY (user_id, movie_id),
     UNIQUE (user_id, rank)

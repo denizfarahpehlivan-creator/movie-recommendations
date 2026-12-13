@@ -20,6 +20,8 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 app = FastAPI()
+db_host = os.environ.get("MOVIE_DB_HOST", "127.0.0.1")
+db_port = int(os.environ.get("MOVIE_DB_PORT", "5433"))
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
@@ -74,8 +76,8 @@ def require_account_owner(
 @app.get("/users/{user_id}/recommendations", dependencies=[Depends(require_account_owner)])
 def get_recommendations(user_id: int):
     with psycopg.connect(
-        host="127.0.0.1",
-        port=5433,
+        host=db_host,
+        port=db_port,
         dbname="movie_recommendations",
         user="movie_app",
         password=os.environ["MOVIE_DB_PASSWORD"],
@@ -83,7 +85,7 @@ def get_recommendations(user_id: int):
     ) as conn:
         with conn.cursor() as cur:
             cur.execute("""
-                SELECT r.rank, r.movie_id, m.title, m.tmdb_id,
+                SELECT r.rank, r.movie_id, m.title, m.tmdb_id, m.genres,
                 r.probability AS like_probability
                 FROM recommendations AS r
                 JOIN movies AS m 
@@ -97,8 +99,8 @@ def get_recommendations(user_id: int):
 @app.get("/movies")
 def search_movies(q: str = ""):
     with psycopg.connect(
-        host="127.0.0.1",
-        port=5433,
+        host=db_host,
+        port=db_port,
         dbname="movie_recommendations",
         user="movie_app",
         password=os.environ["MOVIE_DB_PASSWORD"],
@@ -128,8 +130,8 @@ def save_rating(user_id: int, movie_id: int, data: RatingInput):
 
     try:
         with psycopg.connect(
-            host="127.0.0.1",
-            port=5433,
+            host=db_host,
+            port=db_port,
             dbname="movie_recommendations",
             user="movie_app",
             password=os.environ["MOVIE_DB_PASSWORD"],
@@ -160,8 +162,8 @@ def get_rating(user_id: int, movie_id: int):
         raise HTTPException(status_code=422, detail="IDs must be positive.")
 
     with psycopg.connect(
-        host="127.0.0.1",
-        port=5433,
+        host=db_host,
+        port=db_port,
         dbname="movie_recommendations",
         user="movie_app",
         password=os.environ["MOVIE_DB_PASSWORD"],
@@ -189,31 +191,37 @@ def refresh_recommendations(user_id: int):
     if user_id < 1:
         raise HTTPException(status_code=422, detail="User ID must be positive.")
 
-    model_path = Path(__file__).resolve().with_name("recommendation_model.joblib")
+    model_path = Path(os.environ.get("MOVIE_MODEL_PATH", Path(__file__).with_name("recommendation_model.joblib")))
     if not model_path.is_file():
         raise HTTPException(status_code=503, detail="Recommendation model is unavailable.")
 
     model_data = load(model_path)
 
     with psycopg.connect(
-        host="127.0.0.1",
-        port=5433,
+        host=db_host,
+        port=db_port,
         dbname="movie_recommendations",
         user="movie_app",
         password=os.environ["MOVIE_DB_PASSWORD"],
         row_factory=dict_row,
     ) as conn:
         with conn.cursor() as cur:
-            cur.execute("SELECT rating FROM ratings WHERE user_id = %s", (user_id,))
+            cur.execute(
+                """
+                SELECT r.rating, m.genres
+                FROM ratings AS r
+                JOIN movies AS m ON m.movie_id = r.movie_id
+                WHERE r.user_id = %s
+                """,
+                (user_id,),
+)
             rating_rows = cur.fetchall()
 
             if not rating_rows:
                 raise HTTPException(status_code=404, detail="No ratings found for this user.")
 
-            user_ratings = pd.Series(
-                [float(row["rating"]) for row in rating_rows],
-                dtype=float,
-            )
+            user_ratings = pd.DataFrame(rating_rows, columns=["rating", "genres"])
+            user_ratings["rating"] = user_ratings["rating"].astype(float)
 
             cur.execute(
                 """
@@ -270,8 +278,8 @@ def register_user(data: RegisterInput):
     password_hash = password_hasher.hash(data.password)
 
     with psycopg.connect(
-        host="127.0.0.1",
-        port=5433,
+        host=db_host,
+        port=db_port,
         dbname="movie_recommendations",
         user="movie_app",
         password=os.environ["MOVIE_DB_PASSWORD"],
@@ -301,8 +309,8 @@ dummy_password_hash = password_hasher.hash("unused-login-placeholder")
 @app.post("/auth/login")
 def login_user(data: RegisterInput):
     with psycopg.connect(
-        host="127.0.0.1",
-        port=5433,
+        host=db_host,
+        port=db_port,
         dbname="movie_recommendations",
         user="movie_app",
         password=os.environ["MOVIE_DB_PASSWORD"],
@@ -340,8 +348,8 @@ def login_user(data: RegisterInput):
 @app.get("/auth/me")
 def get_me(user_id: int = Depends(get_current_user_id)):
     with psycopg.connect(
-        host="127.0.0.1",
-        port=5433,
+        host=db_host,
+        port=db_port,
         dbname="movie_recommendations",
         user="movie_app",
         password=os.environ["MOVIE_DB_PASSWORD"],
@@ -366,8 +374,8 @@ def get_me(user_id: int = Depends(get_current_user_id)):
 @app.get("/users/me/ratings")
 def list_my_ratings(user_id: int = Depends(get_current_user_id)):
     with psycopg.connect(
-        host="127.0.0.1",
-        port=5433,
+        host=db_host,
+        port=db_port,
         dbname="movie_recommendations",
         user="movie_app",
         password=os.environ["MOVIE_DB_PASSWORD"],
@@ -376,7 +384,7 @@ def list_my_ratings(user_id: int = Depends(get_current_user_id)):
         with conn.cursor() as cur:
             cur.execute(
                 """
-                SELECT r.movie_id, m.title, r.rating, r.rated_at, m.tmdb_id
+                SELECT r.movie_id, m.title, r.rating, r.rated_at, m.tmdb_id, m.genres
                 FROM ratings AS r
                 JOIN movies AS m 
                 using (movie_id)
