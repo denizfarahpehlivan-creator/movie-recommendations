@@ -1,5 +1,7 @@
 # Personalized Movie Recommendations
 
+[GitHub Repository](https://github.com/denizfarahpehlivan-creator/movie-recommendations)
+
 Search the MovieLens catalogue, rate films, revisit your rating history, and get up to five personalized recommendations. Saving a rating updates the recommendation list using the model's predictions and your genre preferences.
 
 ## Architecture
